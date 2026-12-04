@@ -1,0 +1,567 @@
+import type { Rng } from '../lib/rng';
+import type { Difficulty } from '../lib/settings';
+import Icon from '../components/Icon';
+import { SYMBOL_COLORS, SYMBOL_GROUPS, SYMBOLS_EASY, SYMBOLS_MORE } from '../data/symbols';
+import type { StreamGame } from './types';
+import { Big, Center, Die } from './parts';
+
+/* ---------- Colors ---------- */
+
+export interface NamedColor {
+  name: string;
+  hex: string;
+}
+
+export const COLORS: NamedColor[] = [
+  { name: 'Rot', hex: '#e53935' },
+  { name: 'Blau', hex: '#1e63d8' },
+  { name: 'Grün', hex: '#2e9d3a' },
+  { name: 'Gelb', hex: '#f5c400' },
+  { name: 'Orange', hex: '#f57c00' },
+  { name: 'Lila', hex: '#8e24aa' },
+  { name: 'Rosa', hex: '#f472b6' },
+  { name: 'Braun', hex: '#795548' },
+];
+
+export function colorsFor(d: Difficulty): NamedColor[] {
+  return COLORS.slice(0, [0, 4, 6, 8][d]);
+}
+
+interface ColorView {
+  word: string;
+  ink: string;
+  bg: string | null;
+}
+
+export const color: StreamGame<ColorView> = {
+  kind: 'stream',
+  id: 'color',
+  name: 'Farbe',
+  category: 'shapes',
+  rules: 'Ein Farbwort steht in einer Schriftfarbe. Tippt, wenn Wort und Schriftfarbe übereinstimmen. Der Hintergrund lenkt nur ab!',
+  create({ rng, difficulty }) {
+    const colors = colorsFor(difficulty);
+    return {
+      next(wantHit) {
+        const word = rng.pick(colors);
+        const ink = wantHit ? word : rng.pick(colors.filter((c) => c !== word));
+        let bg: string | null = null;
+        if (difficulty >= 2) {
+          const others = colors.filter((c) => c !== ink);
+          // Hard: sometimes the background has the color the word names
+          bg = difficulty === 3 && word !== ink && rng.chance(0.4) ? word.hex : rng.pick(others.filter((c) => c !== word)).hex;
+        }
+        return {
+          view: { word: word.name, ink: ink.hex, bg },
+          hit: wantHit,
+          explain: wantHit ? `${word.name} in ${word.name}` : `Schriftfarbe: ${ink.name}`,
+        };
+      },
+    };
+  },
+  View({ view }) {
+    return (
+      <div className="g-fill" style={{ background: view.bg ?? '#3a3d44' }}>
+        <Big size={20} color={view.ink} style={{ fontWeight: 900, textShadow: '0 0 0.06em rgba(255,255,255,0.35)' }}>
+          {view.word}
+        </Big>
+      </div>
+    );
+  },
+};
+
+/* ---------- Symbols ---------- */
+
+/** Symbol pool for a difficulty: easy few distinct, medium more, hard one group of similar symbols. */
+export function symbolPool(rng: Rng, d: Difficulty): string[] {
+  if (d === 1) return SYMBOLS_EASY;
+  if (d === 2) return SYMBOLS_MORE;
+  return rng.pick(SYMBOL_GROUPS);
+}
+
+interface SymbolsView {
+  symbols: string[];
+  color: string;
+}
+
+export const symbols: StreamGame<SymbolsView> = {
+  kind: 'stream',
+  id: 'symbols',
+  name: 'Gleiche Symbole',
+  category: 'shapes',
+  rules: 'Tippt, wenn zwei gleiche Symbole zu sehen sind.',
+  create({ rng, difficulty }) {
+    const count = difficulty + 1;
+    let pool = symbolPool(rng, difficulty);
+    let n = 0;
+    return {
+      next(wantHit) {
+        if (difficulty === 3 && ++n % 6 === 0) pool = symbolPool(rng, difficulty);
+        const distinct = rng.sample(pool, wantHit ? count - 1 : count);
+        const list = wantHit ? rng.shuffle([...distinct, rng.pick(distinct)]) : distinct;
+        return { view: { symbols: list, color: rng.pick(SYMBOL_COLORS) }, hit: wantHit };
+      },
+    };
+  },
+  View({ view }) {
+    const size = view.symbols.length <= 2 ? 34 : view.symbols.length === 3 ? 27 : 21;
+    return (
+      <Center gap={3} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {view.symbols.map((s, i) => (
+          <Icon key={i} name={s} size={`${size}cqmin`} color={view.color} />
+        ))}
+      </Center>
+    );
+  },
+};
+
+/* ---------- Outlier ---------- */
+
+interface OutlierView {
+  n: number;
+  base: string;
+  odd: { index: number; icon: string; rotate: number; color: string } | null;
+  color: string;
+}
+
+export const outlier: StreamGame<OutlierView> = {
+  kind: 'stream',
+  id: 'outlier',
+  name: 'Ausreißer',
+  category: 'shapes',
+  rules: 'Ein Raster voller gleicher Symbole. Tippt, wenn eins davon anders ist.',
+  create({ rng, difficulty }) {
+    const n = [0, 3, 4, 5][difficulty];
+    return {
+      next(wantHit) {
+        const pool = difficulty === 3 ? rng.pick(SYMBOL_GROUPS) : difficulty === 2 ? SYMBOLS_MORE : SYMBOLS_EASY;
+        const [base, other] = rng.sample(pool, 2);
+        const col = rng.pick(SYMBOL_COLORS);
+        let odd: OutlierView['odd'] = null;
+        if (wantHit) {
+          const index = rng.int(0, n * n - 1);
+          if (difficulty === 3) {
+            const kind = rng.int(0, 2);
+            odd =
+              kind === 0
+                ? { index, icon: base, rotate: rng.pick([-20, 20, 25, -25]), color: col }
+                : kind === 1
+                  ? { index, icon: base, rotate: 0, color: shiftHue(col) }
+                  : { index, icon: other, rotate: 0, color: col };
+          } else {
+            odd = { index, icon: other, rotate: 0, color: col };
+          }
+        }
+        return { view: { n, base, odd, color: col }, hit: wantHit };
+      },
+    };
+  },
+  View({ view, solved }) {
+    return (
+      <div className="g-fill">
+        <div className="g-grid" style={{ gridTemplateColumns: `repeat(${view.n}, 1fr)`, width: '80cqmin', height: '80cqmin' }}>
+          {Array.from({ length: view.n * view.n }, (_, i) => {
+            const o = view.odd && view.odd.index === i ? view.odd : null;
+            return (
+              <div key={i} className={o && solved ? 'g-mark' : undefined}>
+                <Icon name={o ? o.icon : view.base} size="100%" color={o ? o.color : view.color} rotate={o ? o.rotate : 0} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  },
+};
+
+/** Slightly different hue of a hex color. */
+function shiftHue(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  const mix = (v: number, w: number) => Math.round(v * 0.72 + w * 0.28);
+  return `rgb(${mix(r, g)}, ${mix(g, b)}, ${mix(b, r)})`;
+}
+
+/* ---------- Bands ---------- */
+
+interface BandsView {
+  band1: string[];
+  band2: string[];
+  /** Spacing between symbols (fraction of the face width) */
+  spacing: number;
+  /** Speed (face widths per second) */
+  speed: number;
+  /** Offset of band 2 (face widths) */
+  offset: number;
+  color2: string;
+}
+
+/** Time interval (ms) in which symbol i of a band is visible. */
+export function bandVisible(i: number, spacing: number, speed: number, offset = 0): [number, number] {
+  // Band 1 position: x = 1 - ((i + 1) * spacing + offset) + speed * t (band 2 mirrored); visible while 0 <= x <= 1
+  const start = ((i + 1) * spacing + offset - 1) / speed;
+  return [start * 1000, (start + 1 / speed) * 1000];
+}
+
+/**
+ * Two bands of symbols; returns them and the first time window in which the
+ * same symbol is visible on both bands. Within one band a symbol is never
+ * visible twice at the same time.
+ */
+export function makeBands(
+  rng: Rng,
+  pool: string[],
+  spacing: number,
+  speed: number,
+  matchAfterMs: number,
+): { band1: string[]; band2: string[]; offset: number; window: [number, number] } {
+  const offset = spacing / 2;
+  const LEN = 80;
+  // Symbols i and i-k of one band are visible together if k * spacing < 1
+  const visibleCount = Math.ceil(1 / spacing) - 1;
+  const band1: string[] = [];
+  for (let i = 0; i < LEN; i++) {
+    const recent = band1.slice(Math.max(0, i - visibleCount));
+    band1.push(rng.pick(pool.filter((s) => !recent.includes(s))));
+  }
+  const vis1 = band1.map((_, i) => bandVisible(i, spacing, speed));
+  const band2: string[] = [];
+  let planned = -1;
+  for (let j = 0; j < LEN; j++) {
+    const [a, b] = bandVisible(j, spacing, speed, offset);
+    const recent = band2.slice(Math.max(0, j - visibleCount));
+    const overlapping = band1.filter((_, i) => vis1[i][0] < b && vis1[i][1] > a);
+    let candidates: string[];
+    if (planned < 0 && a >= matchAfterMs) {
+      planned = j;
+      candidates = overlapping.filter((s) => !recent.includes(s));
+    } else {
+      candidates = pool.filter((s) => !recent.includes(s) && !overlapping.includes(s));
+    }
+    if (candidates.length === 0) candidates = pool.filter((s) => !recent.includes(s));
+    band2.push(rng.pick(candidates));
+  }
+  // First window where the same symbol is visible on both bands
+  let window: [number, number] = [Infinity, Infinity];
+  band2.forEach((s, j) => {
+    const [a, b] = bandVisible(j, spacing, speed, offset);
+    band1.forEach((s1, i) => {
+      if (s1 !== s) return;
+      const start = Math.max(a, vis1[i][0]);
+      const end = Math.min(b, vis1[i][1]);
+      if (end > start && start < window[0]) window = [start, end];
+    });
+  });
+  return { band1, band2, offset, window };
+}
+
+export const BAND_SPACING = 0.3;
+
+/** Symbols for the bands: enough of them so that matches don't happen all the time. */
+export function bandPool(rng: Rng, d: Difficulty): string[] {
+  if (d === 1) return SYMBOLS_MORE.slice(0, 12);
+  if (d === 2) return SYMBOLS_MORE.slice(0, 16);
+  const [a, b] = rng.sample(SYMBOL_GROUPS, 2);
+  return [...a, ...b];
+}
+
+export const bands: StreamGame<BandsView> = {
+  kind: 'stream',
+  id: 'bands',
+  name: 'Bänder',
+  category: 'shapes',
+  rules:
+    'Zwei Bänder mit Symbolen laufen über den Bildschirm, eins von links, eins von rechts. Tippt, sobald dasselbe Symbol auf beiden Bändern gleichzeitig zu sehen ist – egal wo.',
+  long: true,
+  create({ rng, difficulty }) {
+    const speed = [0, 0.09, 0.13, 0.18][difficulty];
+    const spacing = BAND_SPACING;
+    return {
+      next() {
+        const pool = bandPool(rng, difficulty);
+        const { band1, band2, offset, window } = makeBands(rng, pool, spacing, speed, rng.int(2500, 7000));
+        return {
+          view: { band1, band2, spacing, speed, offset, color2: rng.pick(SYMBOL_COLORS) },
+          hit: true,
+          windows: [window],
+          durationMs: window[1],
+          line: false,
+        };
+      },
+    };
+  },
+  View({ view, t }) {
+    const s = t / 1000;
+    const render = (band: string[], dir: 1 | -1, offset: number, colorValue: string) =>
+      band.map((sym, i) => {
+        const x = dir === 1 ? 1 - ((i + 1) * view.spacing + offset) + view.speed * s : (i + 1) * view.spacing + offset - view.speed * s;
+        if (x < -0.15 || x > 1.15) return null;
+        return (
+          <div key={i} className="g-band-item" style={{ left: `${x * 100}%` }}>
+            <Icon name={sym} size="100%" color={colorValue} />
+          </div>
+        );
+      });
+    return (
+      <div className="g-fill g-bands">
+        <div className="g-band">{render(view.band1, 1, 0, 'var(--fg)')}</div>
+        <div className="g-band">{render(view.band2, -1, view.offset, view.color2)}</div>
+      </div>
+    );
+  },
+};
+
+/* ---------- Plus/Minus ---------- */
+
+interface PlusMinusView {
+  cols: number;
+  rows: number;
+  /** Order in which cells turn to plus */
+  order: number[];
+  /** Times (ms) at which the k-th cell turns */
+  times: number[];
+}
+
+export const plusMinus: StreamGame<PlusMinusView> = {
+  kind: 'stream',
+  id: 'plusminus',
+  name: 'Plus/Minus',
+  category: 'shapes',
+  rules: 'Das Raster ist voller Minuszeichen, nach und nach werden daraus Pluszeichen. Tippt, sobald mehr Plus- als Minuszeichen da sind.',
+  long: true,
+  create({ rng, difficulty }) {
+    const [cols, rows] = [[0, 0], [10, 8], [15, 12], [20, 16]][difficulty];
+    return {
+      next() {
+        const n = cols * rows;
+        const half = Math.floor(n / 2) + 1;
+        const total = Math.min(n, half + Math.ceil(n * 0.15));
+        const order = rng.shuffle(Array.from({ length: n }, (_, i) => i)).slice(0, total);
+        // Fast at first, slower near the threshold
+        const times: number[] = [];
+        let tt = 600;
+        for (let k = 0; k < total; k++) {
+          times.push(tt);
+          const near = Math.abs(k - half) < n * 0.12;
+          tt += (near ? 260 : 90) * (0.6 + rng.next() * 0.8) * (80 / n) ** 0.5;
+        }
+        const crossAt = times[half - 1];
+        return {
+          view: { cols, rows, order, times },
+          hit: true,
+          windows: [[crossAt, times[total - 1] + 900]],
+          durationMs: times[total - 1] + 900,
+          line: false,
+        };
+      },
+    };
+  },
+  View({ view, t, size }) {
+    const landscape = size.w > size.h;
+    const cols = landscape ? view.cols : view.rows;
+    const rows = landscape ? view.rows : view.cols;
+    let k = 0;
+    while (k < view.times.length && view.times[k] <= t) k++;
+    const plus = new Set(view.order.slice(0, k));
+    return (
+      <div className="g-fill">
+        <div className="g-pm" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)`, fontSize: `${Math.min(size.w / cols, size.h / rows) * 0.8}px` }}>
+          {Array.from({ length: cols * rows }, (_, i) =>
+            plus.has(i) ? (
+              <span key={i} className="pm-plus">+</span>
+            ) : (
+              <span key={i} className="pm-minus">−</span>
+            ),
+          )}
+        </div>
+      </div>
+    );
+  },
+};
+
+/* ---------- Dice ---------- */
+
+const RED = '#d32f2f';
+const BLUE = '#1565c0';
+
+interface DiceView {
+  red: number[];
+  blue: number[];
+}
+
+export const dice: StreamGame<DiceView> = {
+  kind: 'stream',
+  id: 'dice',
+  name: 'Würfel',
+  category: 'shapes',
+  rules: 'Rote und blaue Würfel kommen nacheinander dazu und bleiben liegen. Tippt, wenn die Augensumme der roten gleich der der blauen ist.',
+  create({ rng, difficulty }) {
+    const max = [0, 4, 6, 8][difficulty];
+    let red: number[] = [];
+    let blue: number[] = [];
+    const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+    return {
+      next(wantHit) {
+        if (red.length + blue.length >= max) {
+          red = [];
+          blue = [];
+        }
+        const r = sum(red);
+        const b = sum(blue);
+        const diff = Math.abs(r - b);
+        let value: number;
+        let toRed: boolean;
+        if (wantHit && diff >= 1 && diff <= 6 && red.length + blue.length > 0) {
+          value = diff;
+          toRed = r < b;
+        } else {
+          toRed = rng.chance(0.5);
+          const other = toRed ? b - r : r - b;
+          const options = [1, 2, 3, 4, 5, 6].filter((v) => v !== other);
+          value = rng.pick(options);
+        }
+        if (toRed) red = [...red, value];
+        else blue = [...blue, value];
+        const hit = sum(red) === sum(blue);
+        return { view: { red, blue }, hit, explain: `Rot ${sum(red)} – Blau ${sum(blue)}` };
+      },
+      reset() {
+        red = [];
+        blue = [];
+      },
+    };
+  },
+  View({ view }) {
+    const n = Math.max(view.red.length, view.blue.length, 3);
+    const size = `${Math.min(17, 80 / n)}cqmin`;
+    return (
+      <Center gap={6}>
+        <div className="g-row">{view.red.map((v, i) => <Die key={i} value={v} color={RED} size={size} />)}</div>
+        <div className="g-row">{view.blue.map((v, i) => <Die key={i} value={v} color={BLUE} size={size} />)}</div>
+      </Center>
+    );
+  },
+};
+
+/* ---------- Maze ---------- */
+
+export interface Maze {
+  n: number;
+  /** walls[cell] bit mask: 1 = right wall, 2 = bottom wall */
+  walls: number[];
+}
+
+/** Perfect maze (exactly one path between any two cells), recursive backtracker. */
+export function makeMaze(rng: Rng, n: number): Maze {
+  const walls = new Array(n * n).fill(3);
+  const seen = new Array(n * n).fill(false);
+  const stack = [0];
+  seen[0] = true;
+  while (stack.length) {
+    const c = stack[stack.length - 1];
+    const x = c % n;
+    const y = Math.floor(c / n);
+    const nb: number[] = [];
+    if (x > 0 && !seen[c - 1]) nb.push(c - 1);
+    if (x < n - 1 && !seen[c + 1]) nb.push(c + 1);
+    if (y > 0 && !seen[c - n]) nb.push(c - n);
+    if (y < n - 1 && !seen[c + n]) nb.push(c + n);
+    if (!nb.length) {
+      stack.pop();
+      continue;
+    }
+    const d = rng.pick(nb);
+    if (d === c + 1) walls[c] &= ~1;
+    else if (d === c - 1) walls[d] &= ~1;
+    else if (d === c + n) walls[c] &= ~2;
+    else walls[d] &= ~2;
+    seen[d] = true;
+    stack.push(d);
+  }
+  return { n, walls };
+}
+
+function neighbours(m: Maze, c: number): number[] {
+  const { n, walls } = m;
+  const x = c % n;
+  const res: number[] = [];
+  if (x < n - 1 && !(walls[c] & 1)) res.push(c + 1);
+  if (x > 0 && !(walls[c - 1] & 1)) res.push(c - 1);
+  if (c + n < n * n && !(walls[c] & 2)) res.push(c + n);
+  if (c - n >= 0 && !(walls[c - n] & 2)) res.push(c - n);
+  return res;
+}
+
+/** Path from start (top left) to goal (bottom right), or null. */
+export function solveMaze(m: Maze): number[] | null {
+  const goal = m.n * m.n - 1;
+  const prev = new Map<number, number>([[0, -1]]);
+  const queue = [0];
+  while (queue.length) {
+    const c = queue.shift()!;
+    if (c === goal) break;
+    for (const d of neighbours(m, c)) if (!prev.has(d)) {
+      prev.set(d, c);
+      queue.push(d);
+    }
+  }
+  if (!prev.has(goal)) return null;
+  const path = [goal];
+  while (path[0] !== 0) path.unshift(prev.get(path[0])!);
+  return path;
+}
+
+/** Closes one passage on the only path, so there is no way from start to goal. */
+export function blockMaze(rng: Rng, m: Maze): Maze {
+  const path = solveMaze(m)!;
+  const k = rng.int(Math.floor(path.length / 4), Math.max(Math.floor(path.length / 4), Math.floor((path.length * 3) / 4) - 1));
+  const a = path[k];
+  const b = path[k + 1];
+  const walls = m.walls.slice();
+  const lo = Math.min(a, b);
+  walls[lo] |= Math.abs(a - b) === 1 ? 1 : 2;
+  return { n: m.n, walls };
+}
+
+export const maze: StreamGame<Maze & { path: number[] | null }> = {
+  kind: 'stream',
+  id: 'maze',
+  name: 'Labyrinth',
+  category: 'shapes',
+  rules: 'Labyrinthe erscheinen nacheinander. Tippt, wenn es einen Weg vom grünen Start zum roten Ziel gibt.',
+  create({ rng, difficulty, intervalMs }) {
+    const n = [0, 7, 10, 13][difficulty];
+    return {
+      next(wantHit) {
+        let m = makeMaze(rng, n);
+        if (!wantHit) m = blockMaze(rng, m);
+        return { view: { ...m, path: solveMaze(m) }, hit: wantHit, durationMs: Math.round(intervalMs * (1 + n / 20)), explain: wantHit ? 'Es gibt einen Weg.' : 'Kein Weg zum Ziel.' };
+      },
+    };
+  },
+  View({ view, solved }) {
+    const { n, walls, path } = view;
+    const lines: string[] = [];
+    for (let c = 0; c < n * n; c++) {
+      const x = c % n;
+      const y = Math.floor(c / n);
+      if (walls[c] & 1 && x < n - 1) lines.push(`M${x + 1} ${y}V${y + 1}`);
+      if (walls[c] & 2 && y < n - 1) lines.push(`M${x} ${y + 1}H${x + 1}`);
+    }
+    const pts = path?.map((c) => `${(c % n) + 0.5},${Math.floor(c / n) + 0.5}`).join(' ');
+    return (
+      <div className="g-fill">
+        <svg viewBox={`-0.3 -0.3 ${n + 0.6} ${n + 0.6}`} style={{ width: '86cqmin', height: '86cqmin' }}>
+          <rect x="0" y="0" width="1" height="1" fill="#22c55e" />
+          <rect x={n - 1} y={n - 1} width="1" height="1" fill="#ef4444" />
+          {solved && pts && <polyline points={pts} fill="none" stroke="#f59e0b" strokeWidth="0.3" strokeLinejoin="round" />}
+          <path d={lines.join('')} stroke="currentColor" strokeWidth={0.14} strokeLinecap="round" />
+          <rect x="0" y="0" width={n} height={n} fill="none" stroke="currentColor" strokeWidth={0.2} />
+        </svg>
+      </div>
+    );
+  },
+};
+
