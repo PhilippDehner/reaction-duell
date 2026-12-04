@@ -1,0 +1,38 @@
+/**
+ * User-facing release notes (German, shown in the app). Newest version first.
+ * Add an entry for every release with new features.
+ */
+export interface ChangelogEntry {
+  version: string;
+  date: string;
+  changes: string[];
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '1.0.0',
+    date: '2026-12-04',
+    changes: [
+      'Erste Version: 35 Tippspiele und 5 Auswahlspiele für 2 bis 4 Spieler an einem Gerät.',
+      'Layouts für 3 und 4 Spieler in zwei Varianten, am PC 2 Spieler mit Tastatur.',
+      'Spiele einzeln oder nach Kategorien ein- und ausschalten, Schwierigkeit pro Spiel, Kategorie oder für alle.',
+      'Pause mit Testlauf, Spiel überspringen und Regeln; ein unterbrochenes Spiel lässt sich fortsetzen.',
+    ],
+  },
+];
+
+/** Compares two "x.y.z" versions: negative if a < b, 0 if equal, positive if a > b. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** Entries newer than `lastSeen`, at most 3. */
+export function changesSince(lastSeen: string): ChangelogEntry[] {
+  return CHANGELOG.filter((e) => compareVersions(e.version, lastSeen) > 0).slice(0, 3);
+}
