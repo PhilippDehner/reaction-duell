@@ -336,10 +336,10 @@ export const roman: StreamGame<{ roman: string; arabic: number }> = {
   rules: 'Eine römische und eine arabische Zahl. Tippt, wenn beide gleich sind.',
   reading: true,
   create({ rng, difficulty }) {
-    const max = [0, 20, 100, 3999][difficulty];
+    const max = [0, 12, 50, 500][difficulty];
     return {
       next(wantHit) {
-        const n = difficulty === 3 && rng.chance(0.7) ? rng.int(100, max) : rng.int(1, max);
+        const n = difficulty === 3 && rng.chance(0.4) ? rng.int(100, max) : rng.int(1, difficulty === 3 ? 100 : max);
         const shown = wantHit ? n : romanDecoy(rng, n, max);
         return { view: { roman: toRoman(n), arabic: shown }, hit: wantHit, explain: `${toRoman(n)} = ${n}` };
       },
