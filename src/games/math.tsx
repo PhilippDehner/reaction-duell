@@ -133,6 +133,7 @@ export const count: StreamGame<{ target: number; dots: Dot[] }> = {
   id: 'count',
   name: 'Zählen',
   category: 'math',
+  reading: 'hard',
   rules: 'Oben steht eine Zahl. Tippt, wenn genau so viele Punkte zu sehen sind.',
   create({ rng, difficulty }) {
     const max = [0, 5, 10, 15][difficulty];
