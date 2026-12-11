@@ -232,9 +232,7 @@ export const animalSound: StreamGame<{ icon: string; name: string }> = {
           hit: wantHit,
           durationMs: ANIMAL_LENGTH[sound.id] + intervalMs,
           explain: wantHit ? undefined : `Das war: ${sound.name}`,
-          effect: () => {
-            playAnimal(sound.id);
-          },
+          effect: () => playAnimal(sound.id),
         };
       },
     };
