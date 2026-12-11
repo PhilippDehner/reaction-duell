@@ -150,7 +150,7 @@ describe('content checks', () => {
   it('bands: every round has a match (never runs endlessly)', () => {
     const rng = createRng(21);
     for (const d of LEVELS)
-      for (const speed of [0.11, 0.15, 0.2])
+      for (const speed of [0.09, 0.13, 0.18])
         for (let k = 0; k < 150; k++) {
           const { window } = makeBands(rng, bandPool(rng, d), BAND_SPACING, speed, rng.int(1500, 5000));
           expect(Number.isFinite(window[1])).toBe(true);

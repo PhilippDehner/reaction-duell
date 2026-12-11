@@ -290,7 +290,7 @@ export const bands: StreamGame<BandsView> = {
     'Zwei Bänder mit Symbolen laufen über den Bildschirm, eins von links, eins von rechts. Tippt, sobald dasselbe Symbol auf beiden Bändern gleichzeitig zu sehen ist – egal wo.',
   long: true,
   create({ rng, difficulty }) {
-    const speed = [0, 0.11, 0.15, 0.2][difficulty];
+    const speed = [0, 0.09, 0.13, 0.18][difficulty];
     const spacing = BAND_SPACING;
     return {
       next() {
