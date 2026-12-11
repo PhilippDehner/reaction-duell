@@ -140,6 +140,7 @@ export const countChoice: ChoiceGame<{ dots: Dot[] }> = {
   name: 'Zählen (Auswahl)',
   category: 'choice',
   long: true,
+  reading: true,
   rules: 'Zählt die Punkte und tippt die richtige Zahl an.',
   create({ rng, difficulty }) {
     const max = [0, 6, 10, 15][difficulty];

@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import type { Rng } from '../lib/rng';
 import type { Difficulty } from '../lib/settings';
 import Icon from '../components/Icon';
@@ -345,7 +346,8 @@ export const plusMinus: StreamGame<PlusMinusView> = {
       next() {
         const n = cols * rows;
         const half = Math.floor(n / 2) + 1;
-        const total = Math.min(n, half + Math.ceil(n * 0.15));
+        // Runs until every cell is a plus (unless someone taps)
+        const total = n;
         const order = rng.shuffle(Array.from({ length: n }, (_, i) => i)).slice(0, total);
         // Fast at first, slower near the threshold
         const times: number[] = [];
@@ -366,24 +368,59 @@ export const plusMinus: StreamGame<PlusMinusView> = {
       },
     };
   },
-  View({ view, t, size }) {
+  View({ view, t, size, solved }) {
     const landscape = size.w > size.h;
     const cols = landscape ? view.cols : view.rows;
     const rows = landscape ? view.rows : view.cols;
+    const n = cols * rows;
     let k = 0;
     while (k < view.times.length && view.times[k] <= t) k++;
-    const plus = new Set(view.order.slice(0, k));
+    const plusSet = new Set(view.order.slice(0, k));
+    const isPlus = Array.from({ length: n }, (_, i) => plusSet.has(i));
+    const plusCount = k;
+    // Solution: minuses of the upper half (from top left) swap one by one with pluses of the
+    // lower half (from the bottom row), so the halves show which sign is in the majority
+    const swaps = useMemo(() => {
+      const upper = Math.floor(rows / 2) * cols;
+      const minusesUp = isPlus.slice(0, upper).flatMap((p, i) => (p ? [] : [i]));
+      const plusesDown: number[] = [];
+      for (let r = rows - 1; r >= Math.floor(rows / 2); r--) for (let c = 0; c < cols; c++) if (isPlus[r * cols + c]) plusesDown.push(r * cols + c);
+      return minusesUp.slice(0, plusesDown.length).map((m, i) => [m, plusesDown[i]] as const);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [solved, k, cols, rows]);
+    const [step, setStep] = useState(0);
+    useEffect(() => {
+      setStep(0);
+      if (!solved || !swaps.length) return;
+      const stepMs = Math.max(15, Math.min(120, 1500 / swaps.length));
+      let i = 0;
+      const id = setInterval(() => {
+        i++;
+        setStep(i);
+        if (i >= swaps.length) clearInterval(id);
+      }, stepMs);
+      return () => clearInterval(id);
+    }, [solved, swaps]);
+    const cells = isPlus.slice();
+    if (solved) for (const [a, b] of swaps.slice(0, step)) [cells[a], cells[b]] = [cells[b], cells[a]];
+    const done = solved && step >= swaps.length;
     return (
       <div className="g-fill">
         <div className="g-pm" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)`, fontSize: `${Math.min(size.w / cols, size.h / rows) * 0.8}px` }}>
-          {Array.from({ length: cols * rows }, (_, i) =>
-            plus.has(i) ? (
+          {cells.map((p, i) =>
+            p ? (
               <span key={i} className="pm-plus">+</span>
             ) : (
               <span key={i} className="pm-minus">−</span>
             ),
           )}
         </div>
+        {solved && <div className="pm-half-line" style={{ top: `${(Math.floor(rows / 2) / rows) * 100}%` }} />}
+        {done && (
+          <div className="g-task plain pm-count">
+            {plusCount} + · {n - plusCount} −
+          </div>
+        )}
       </div>
     );
   },
@@ -533,7 +570,21 @@ export function blockMaze(rng: Rng, m: Maze): Maze {
   return { n: m.n, walls };
 }
 
-export const maze: StreamGame<Maze & { path: number[] | null }> = {
+/** Cells reachable from the start (top left). */
+export function reachable(m: Maze): number[] {
+  const seen = new Set([0]);
+  const queue = [0];
+  while (queue.length) {
+    const c = queue.shift()!;
+    for (const d of neighbours(m, c)) if (!seen.has(d)) {
+      seen.add(d);
+      queue.push(d);
+    }
+  }
+  return [...seen];
+}
+
+export const maze: StreamGame<Maze & { path: number[] | null; reach: number[] }> = {
   kind: 'stream',
   id: 'maze',
   name: 'Labyrinth',
@@ -545,12 +596,18 @@ export const maze: StreamGame<Maze & { path: number[] | null }> = {
       next(wantHit) {
         let m = makeMaze(rng, n);
         if (!wantHit) m = blockMaze(rng, m);
-        return { view: { ...m, path: solveMaze(m) }, hit: wantHit, durationMs: Math.round(intervalMs * (1 + n / 20)), explain: wantHit ? 'Es gibt einen Weg.' : 'Kein Weg zum Ziel.' };
+        const path = solveMaze(m);
+        return {
+          view: { ...m, path, reach: path ? [] : reachable(m) },
+          hit: wantHit,
+          durationMs: Math.round(intervalMs * (1.4 + n / 15)),
+          explain: wantHit ? 'Es gibt einen Weg.' : 'Kein Weg zum Ziel.',
+        };
       },
     };
   },
   View({ view, solved }) {
-    const { n, walls, path } = view;
+    const { n, walls, path, reach } = view;
     const lines: string[] = [];
     for (let c = 0; c < n * n; c++) {
       const x = c % n;
@@ -564,6 +621,8 @@ export const maze: StreamGame<Maze & { path: number[] | null }> = {
         <svg viewBox={`-0.3 -0.3 ${n + 0.6} ${n + 0.6}`} style={{ width: '86cqmin', height: '86cqmin' }}>
           <rect x="0" y="0" width="1" height="1" fill="#22c55e" />
           <rect x={n - 1} y={n - 1} width="1" height="1" fill="#ef4444" />
+          {/* No path: everything reachable from the start */}
+          {solved && !path && reach.map((c) => <rect key={c} x={c % n} y={Math.floor(c / n)} width="1" height="1" fill="#f59e0b" opacity="0.45" />)}
           {solved && pts && <polyline points={pts} fill="none" stroke="#f59e0b" strokeWidth="0.3" strokeLinejoin="round" />}
           <path d={lines.join('')} stroke="currentColor" strokeWidth={0.14} strokeLinecap="round" />
           <rect x="0" y="0" width={n} height={n} fill="none" stroke="currentColor" strokeWidth={0.2} />
