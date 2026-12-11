@@ -1,7 +1,7 @@
 import type { Rng } from '../lib/rng';
 import type { Difficulty } from '../lib/settings';
 import { pickFresh } from '../lib/seen';
-import { MORSE, morseTiming, morseVibration, playAnimal, playMorse, ANIMAL_LENGTH } from '../lib/audio';
+import { MORSE, morseTiming, morseVibration, playAnimal, playMorse, preloadAnimals, ANIMAL_LENGTH } from '../lib/audio';
 import { vibrate } from '../lib/device';
 import Icon from '../components/Icon';
 import Staff, { type Clef } from '../music/Staff';
@@ -218,6 +218,7 @@ export const animalSound: StreamGame<{ icon: string; name: string }> = {
   rules: 'Ein Tierbild erscheint und ein Tierlaut ertönt. Tippt, wenn Bild und Laut zusammenpassen.',
   create({ rng, difficulty, intervalMs }) {
     const list = ANIMALS.filter((a) => a.level <= difficulty);
+    preloadAnimals();
     return {
       next(wantHit) {
         const shown = pickFresh('animal', rng, list, (a) => a.id);

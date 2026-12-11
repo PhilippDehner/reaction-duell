@@ -65,22 +65,37 @@ export const letters: StreamGame<{ task: string; word: string }> = {
   name: 'Buchstaben',
   category: 'words',
   reading: true,
-  rules: 'Oben steht eine Vorgabe wie „3× H“. Tippt, wenn das Wort den Buchstaben genau so oft enthält.',
+  rules: 'Oben steht eine Vorgabe wie „3× H“. Tippt, wenn das Wort den Buchstaben genau so oft enthält. Nach jedem Tipp kommt eine neue Vorgabe.',
   create({ rng, difficulty }) {
     const words = LETTER_WORDS[difficulty];
-    const { letter, n } = chooseLetterTask(rng, words, [0, 2, 3, 4][difficulty]);
-    const hits = words.filter((w) => countLetter(w, letter, true) === n);
-    const misses = words.filter((w) => countLetter(w, letter, true) !== n);
-    // Misses that contain the letter (but a different number of times) are more interesting
-    const near = misses.filter((w) => countLetter(w, letter, true) > 0);
+    let task = '';
+    let letter = '';
+    let n = 0;
+    let hits: string[] = [];
+    let misses: string[] = [];
+    let near: string[] = [];
+    // New task (e.g. "3× H") at the start and after every tap or missed hit
+    const newTask = () => {
+      let next: { letter: string; n: number };
+      do next = chooseLetterTask(rng, words, [0, 2, 3, 4][difficulty]);
+      while (`${next.n}× ${next.letter}` === task && rng.chance(0.9));
+      ({ letter, n } = next);
+      task = `${n}× ${letter}`;
+      hits = words.filter((w) => countLetter(w, letter, true) === n);
+      misses = words.filter((w) => countLetter(w, letter, true) !== n);
+      // Misses that contain the letter (but a different number of times) are more interesting
+      near = misses.filter((w) => countLetter(w, letter, true) > 0);
+    };
+    newTask();
     return {
       next(wantHit) {
         const pool = wantHit ? hits : rng.chance(0.7) && near.length ? near : misses;
         const word = pickFresh('letters', rng, pool, (w) => w);
         const shown = difficulty === 3 ? word : word.toUpperCase();
         const c = countLetter(word, letter, true);
-        return { view: { task: `${n}× ${letter}`, word: shown }, hit: c === n, explain: `${c}× ${letter}` };
+        return { view: { task, word: shown }, hit: c === n, explain: `${c}× ${letter}` };
       },
+      reset: newTask,
     };
   },
   View({ view }) {

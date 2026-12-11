@@ -36,5 +36,6 @@ Reproduzierbarer Zufall für Tests: `?seed=123` an die URL anhängen.
 - Flaggen: [flag-icons](https://github.com/lipis/flag-icons), MIT
 - Bilder und Symbole: [Material Design Icons](https://pictogrammers.com), Apache 2.0
 - Notensatz: [VexFlow](https://github.com/0xfe/vexflow), MIT, mit der Notenschrift Bravura (SIL Open Font License)
-- Tierlaute, Morse- und Rückmeldetöne: werden per Web Audio synthetisiert (keine Fremddateien)
+- Tierlaute: Aufnahmen von Wikimedia Commons (gemeinfrei, CC0, CC BY, CC BY-SA), Quellen und Lizenzen in `public/sounds/animals/SOURCES.md`
+- Morse- und Rückmeldetöne: werden per Web Audio synthetisiert
 - Länder- und Wortdaten: selbst erstellt, fest eingebaut (Einwohner/Fläche Stand ca. 2023/24)

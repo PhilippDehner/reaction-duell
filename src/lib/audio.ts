@@ -1,6 +1,7 @@
 /**
- * Sound via the Web Audio API: feedback beeps, Morse tones and synthesized
- * animal sounds (no sound files needed, so no licensing questions).
+ * Sound via the Web Audio API: feedback beeps and Morse tones (synthesized),
+ * animal sounds from recordings in public/sounds/animals (sources in
+ * public/sounds/animals/SOURCES.md), synthesized where no recording exists.
  */
 let ctx: AudioContext | null = null;
 
@@ -177,11 +178,41 @@ export type AnimalSound =
   | 'dog' | 'cat' | 'cow' | 'sheep' | 'goat' | 'duck' | 'owl' | 'bee' | 'donkey' | 'horse'
   | 'pig' | 'elephant' | 'bird' | 'turkey' | 'cricket' | 'seal';
 
-/** Plays a synthesized animal sound; returns its length in ms. */
+/** Animals with a recording, and its length in ms */
+const RECORDED: Partial<Record<AnimalSound, number>> = {
+  bee: 2040, bird: 2350, cat: 1100, cow: 2590, dog: 1230, duck: 1490, elephant: 1100, horse: 1700, owl: 1230, pig: 710,
+  sheep: 1200,
+};
+const buffers = new Map<AnimalSound, AudioBuffer>();
+let preloading = false;
+
+/** Loads the recordings (call when an animal game starts). */
+export function preloadAnimals() {
+  const ac = audio();
+  if (!ac || preloading) return;
+  preloading = true;
+  for (const id of Object.keys(RECORDED) as AnimalSound[]) {
+    fetch(`./sounds/animals/${id}.mp3`)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
+      .then((data) => ac.decodeAudioData(data))
+      .then((b) => buffers.set(id, b))
+      .catch(() => {});
+  }
+}
+
+/** Plays an animal sound (recording, or synthesized as fallback); returns its length in ms. */
 export function playAnimal(id: AnimalSound): number {
   const ac = audio();
   const len = ANIMAL_LENGTH[id];
   if (!ac) return len;
+  const buffer = buffers.get(id);
+  if (buffer) {
+    const src = ac.createBufferSource();
+    src.buffer = buffer;
+    src.connect(out(ac));
+    src.start();
+    return len;
+  }
   switch (id) {
     case 'dog':
       for (const s of [0, 0.35]) {
@@ -247,7 +278,10 @@ export function playAnimal(id: AnimalSound): number {
   return len;
 }
 
-export const ANIMAL_LENGTH: Record<AnimalSound, number> = {
-  dog: 600, cat: 800, cow: 1450, sheep: 950, goat: 750, duck: 850, owl: 1200, bee: 1450, donkey: 2200,
-  horse: 1750, pig: 750, elephant: 1250, bird: 700, turkey: 800, cricket: 1100, seal: 750,
-};
+/** Length per animal: the recording, or the synthesized sound (the longer one, as either may play) */
+export const ANIMAL_LENGTH: Record<AnimalSound, number> = Object.fromEntries(
+  Object.entries({
+    dog: 600, cat: 800, cow: 1450, sheep: 950, goat: 750, duck: 850, owl: 1200, bee: 1450, donkey: 2200,
+    horse: 1750, pig: 750, elephant: 1250, bird: 700, turkey: 800, cricket: 1100, seal: 750,
+  }).map(([id, ms]) => [id, Math.max(ms, RECORDED[id as AnimalSound] ?? 0)]),
+) as Record<AnimalSound, number>;
