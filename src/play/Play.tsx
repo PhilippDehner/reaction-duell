@@ -253,7 +253,8 @@ export default function Play({
   const chooseMode = (m: LayoutMode) => {
     setMode(m);
     setSettings((s) => ({ layoutModes: { ...s.layoutModes, [players]: m } }));
-    phaseStart.current = clock.now();
+    // Restart the countdown only on the layout choice screen (not from the pause menu)
+    if (phase === 'layout') phaseStart.current = clock.now();
   };
 
   /** Test mode: jump to another game of the list (wraps around). */
@@ -473,7 +474,7 @@ export default function Play({
   return (
     <div
       className="play"
-      // The pause button may sit off the middle (3 players, diagonal); dialogs (layout choice, end) stay centered
+      // The pause button may sit off the middle (3 players); dialogs (layout choice, end) stay centered
       style={phase === 'intro' || phase === 'play' ? ({ '--center-x': `${center.x}px`, '--center-y': `${center.y}px` } as CSSProperties) : undefined}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -499,6 +500,18 @@ export default function Play({
                 goTestGame(1);
               },
             }
+          }
+          layout={
+            !test && !pc && players > 2
+              ? {
+                  players,
+                  mode,
+                  onChange: (m) => {
+                    chooseMode(m);
+                    saveSession({ players, mode: m, scores: scoresRef.current, run: runRef.current.run, runIndex: runRef.current.index, gameId });
+                  },
+                }
+              : undefined
           }
           onView={setPause}
           onResume={doResume}
@@ -537,6 +550,7 @@ function PauseMenu({
   view,
   game,
   test,
+  layout,
   onView,
   onResume,
   onTestRun,
@@ -546,6 +560,7 @@ function PauseMenu({
   view: PauseView;
   game: GameDef;
   test?: TestMenu;
+  layout?: { players: PlayerCount; mode: LayoutMode; onChange: (m: LayoutMode) => void };
   onView: (v: PauseView) => void;
   onResume: () => void;
   onTestRun: () => void;
@@ -589,6 +604,16 @@ function PauseMenu({
             <button className="primary" onClick={onResume}>
               Weiter
             </button>
+            {layout && (
+              <div className="segmented layout-switch" role="group" aria-label="Aufteilung">
+                {(['A', 'B'] as const).map((m) => (
+                  <button key={m} className={layout.mode === m ? 'active' : ''} aria-pressed={layout.mode === m} onClick={() => layout.onChange(m)}>
+                    <LayoutIcon players={layout.players} mode={m} />
+                    {m}
+                  </button>
+                ))}
+              </div>
+            )}
             <button onClick={() => onView('rules')}>Regel: {game.name}</button>
             <button onClick={onTestRun}>Testlauf</button>
             <button onClick={onSkip}>Spiel überspringen</button>

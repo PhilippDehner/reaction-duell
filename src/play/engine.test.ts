@@ -177,6 +177,21 @@ describe('computeLayout', () => {
     }
   });
 
+  it('3 players, mode B: pause button outside every face', () => {
+    for (const [W, H] of [
+      [412, 915],
+      [915, 412],
+      [768, 1024],
+    ]) {
+      const faces = computeLayout(W, H, 3, 'B', false);
+      const c = boardCenter(W, H, 3, 'B', false);
+      for (const f of faces) {
+        const inside = c.x > f.x - 30 && c.x < f.x + f.w + 30 && c.y > f.y - 30 && c.y < f.y + f.h + 30;
+        expect(inside).toBe(false);
+      }
+    }
+  });
+
   it('2 players in portrait: top half is rotated', () => {
     const [p1, p2] = computeLayout(400, 800, 2, 'A', false);
     expect(p1.rot).toBe(0);

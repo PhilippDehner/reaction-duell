@@ -32,7 +32,7 @@ function contentSize(w: number, h: number, rot: number): { cw: number; ch: numbe
   return { cw: s, ch: s };
 }
 
-/** Width of the strip at the long right side that holds the pause button in the 3-player diagonal layout. */
+/** Width of the strip that holds the pause button in the 3-player layouts (outside every face). */
 const PAUSE_STRIP = 72;
 
 /**
@@ -73,6 +73,8 @@ function minSide(rects: Rect[]): number {
 /** Position of the center overlay (pause button) in the portrait frame. */
 function portraitCenter(W: number, H: number, players: PlayerCount, mode: LayoutMode): { x: number; y: number } {
   if (players === 3 && mode === 'A') return diagonal3(W, H).center;
+  // Between players 2 and 3, so it covers neither their name nor their score
+  if (players === 3) return { x: (W * 3) / 4, y: H / 2 };
   return { x: W / 2, y: H / 2 };
 }
 
@@ -91,7 +93,9 @@ function portrait(W: number, H: number, players: PlayerCount, mode: LayoutMode):
   if (players === 3) {
     const left: Rect = { x: 0, y: 0, w: W / 2 - g, h: H, rot: 90 };
     if (mode === 'B') {
-      return [left, { x: W / 2 + g, y: 0, w: W / 2 - g, h: H / 2 - g, rot: -90 }, { x: W / 2 + g, y: H / 2 + g, w: W / 2 - g, h: H / 2 - g, rot: -90 }];
+      // Players 2 and 3 leave a strip between them for the pause button
+      const h = (H - PAUSE_STRIP) / 2;
+      return [left, { x: W / 2 + g, y: 0, w: W / 2 - g, h, rot: -90 }, { x: W / 2 + g, y: H - h, w: W / 2 - g, h, rot: -90 }];
     }
     return diagonal3(W, H).rects;
   }
