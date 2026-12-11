@@ -6,12 +6,12 @@ import { ICONS } from '../data/icons.gen';
 import { OBJECTS } from '../data/objects';
 import { ANIMALS } from '../data/animals';
 import { SYMBOL_GROUPS, SYMBOLS_MORE } from '../data/symbols';
-import { COUNTRIES, SIMILAR_FLAGS } from '../data/countries';
-import { LETTER_WORDS, OPPOSITES, SYNONYMS } from '../data/words';
+import { COUNTRIES, CONTINENT, SIMILAR_FLAGS } from '../data/countries';
+import { LETTER_WORDS, OPPOSITES, SYNONYMS, wordClass } from '../data/words';
 import { MORSE } from '../lib/audio';
 import { GAMES } from './registry';
 import type { ChoiceGame, GameCtx, StreamGame, TimingGame } from './types';
-import { BAND_SPACING, bandPool, bandVisible, blockMaze, COLORS, makeBands, makeMaze, solveMaze } from './shapes';
+import { BAND_SPACING, bandPool, bandVisible, blockMaze, findFour, makeBands, makeMaze, solveMaze } from './shapes';
 import { digitSum, fromRoman, makeStatement, toRoman } from './math';
 import { chooseLetterTask, countLetter } from './words';
 import { comparePair, MIN_RATIO } from './geo';
@@ -21,10 +21,10 @@ const LEVELS: Difficulty[] = [1, 2, 3];
 const ctx = (seed: number, difficulty: Difficulty): GameCtx => ({ rng: createRng(seed), difficulty, intervalMs: 3000 });
 
 describe('registry', () => {
-  it('has unique ids and 40 games (35 tap, 5 choice)', () => {
+  it('has unique ids and 42 games (37 tap, 5 choice)', () => {
     expect(new Set(GAMES.map((g) => g.id)).size).toBe(GAMES.length);
     expect(GAMES.filter((g) => g.kind === 'choice')).toHaveLength(5);
-    expect(GAMES).toHaveLength(40);
+    expect(GAMES).toHaveLength(42);
   });
 });
 
@@ -45,8 +45,8 @@ describe('every tap game', () => {
           } else if (item.hit === want) honoured++;
           if (i % 5 === 4) inst.reset?.();
         }
-        // Games with a natural flow (dice, bigger number, bands, plus/minus) can't always honour the wish
-        if (!['dice', 'bigger', 'bands', 'plusminus'].includes(g.id)) expect(honoured).toBe(150);
+        // Games with a natural flow (dice, bigger number, bands, plus/minus, four in a row) can't always honour the wish
+        if (!['dice', 'bigger', 'bands', 'plusminus', 'fourrow'].includes(g.id)) expect(honoured).toBe(150);
       });
     }
   }
@@ -87,19 +87,6 @@ describe('every timing game', () => {
 });
 
 describe('content checks', () => {
-  it('color: hit exactly when word and ink match', () => {
-    const g = GAMES.find((x) => x.id === 'color') as StreamGame;
-    for (const d of LEVELS) {
-      const inst = g.create(ctx(9, d));
-      for (let i = 0; i < 200; i++) {
-        const it = inst.next(i % 2 === 0);
-        const word = COLORS.find((c) => c.name === it.view.word)!;
-        expect(it.hit).toBe(word.hex === it.view.ink);
-        if (it.view.bg) expect(it.view.bg).not.toBe(it.view.ink);
-      }
-    }
-  });
-
   it('math statements are true exactly when marked so', () => {
     const rng = createRng(4);
     for (const d of LEVELS)
@@ -136,6 +123,16 @@ describe('content checks', () => {
         expect(solveMaze(blockMaze(rng, m))).toBeNull();
       }
     }
+  });
+
+  it('bands: every round has a match (never runs endlessly)', () => {
+    const rng = createRng(21);
+    for (const d of LEVELS)
+      for (const speed of [0.09, 0.13, 0.18])
+        for (let k = 0; k < 150; k++) {
+          const { window } = makeBands(rng, bandPool(rng, d), BAND_SPACING, speed, rng.int(1500, 5000));
+          expect(Number.isFinite(window[1])).toBe(true);
+        }
   });
 
   it('bands: same symbol visible on both bands in the window, never twice on one band', () => {
@@ -187,7 +184,68 @@ describe('content checks', () => {
   });
 });
 
+describe('four in a row', () => {
+  it('hit exactly when a line of 4 exists; one disc per step; hits do come', () => {
+    const g = GAMES.find((x) => x.id === 'fourrow') as StreamGame;
+    for (const d of LEVELS) {
+      const inst = g.create(ctx(5, d));
+      let hits = 0;
+      for (let i = 0; i < 400; i++) {
+        const it = inst.next(i % 3 === 0);
+        const v = it.view as { size: number; cells: number[] };
+        expect(it.hit).toBe(findFour(v.cells, v.size) !== null);
+        if (it.hit) {
+          hits++;
+          inst.reset?.();
+        }
+      }
+      expect(hits).toBeGreaterThan(30);
+    }
+  });
+});
+
+describe('double', () => {
+  it('hit exactly when a symbol is shown twice; only one slot changes per step', () => {
+    const g = GAMES.find((x) => x.id === 'double') as StreamGame;
+    for (const d of LEVELS) {
+      const inst = g.create(ctx(17, d));
+      let prev: string[] | null = null;
+      for (let i = 0; i < 300; i++) {
+        const want = i % 4 === 3;
+        const v = inst.next(want).view as { slots: string[] };
+        expect(v.slots).toHaveLength([0, 4, 6, 8][d]);
+        expect(new Set(v.slots).size < v.slots.length).toBe(want);
+        if (prev) expect(v.slots.filter((s, k) => s !== prev![k]).length).toBeLessThanOrEqual(1);
+        prev = v.slots;
+        if (want) {
+          inst.reset?.();
+          prev = null;
+        }
+      }
+    }
+  });
+});
+
 describe('data', () => {
+  it('word pairs: both words of the same class, wrong pairs too', () => {
+    for (const p of [...OPPOSITES, ...SYNONYMS]) expect(wordClass(p.a), `${p.a} – ${p.b}`).toBe(wordClass(p.b));
+    for (const id of ['opposite', 'synonym']) {
+      const g = GAMES.find((x) => x.id === id) as StreamGame;
+      for (const d of LEVELS) {
+        const inst = g.create(ctx(3, d));
+        for (let i = 0; i < 200; i++) {
+          const v = inst.next(false).view as { a: string; b: string };
+          expect(wordClass(v.a), `${v.a} – ${v.b}`).toBe(wordClass(v.b));
+        }
+      }
+    }
+  });
+
+  it('every country has a continent', () => {
+    for (const c of COUNTRIES) expect(CONTINENT[c.code], c.code).toBeDefined();
+    expect(Object.keys(CONTINENT)).toHaveLength(COUNTRIES.length);
+  });
+
   it('every icon used by data exists', () => {
     const names = [...OBJECTS.map((o) => o.icon), ...ANIMALS.map((a) => a.icon), ...SYMBOLS_MORE, ...SYMBOL_GROUPS.flat()];
     for (const n of names) expect(ICONS[n], n).toBeDefined();

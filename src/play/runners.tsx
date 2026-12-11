@@ -328,7 +328,8 @@ export const TimingRunner = forwardRef<RunnerApi, RunnerProps & { game: TimingGa
     if (st.stopped || p.clock.paused) return;
     if (!st.round) return start();
     const now = p.clock.now();
-    if (st.phase === 'run' && now - st.start >= st.round.eventAt + st.round.tailMs) {
+    // Round ends after the event, or as soon as everyone has tapped
+    if (st.phase === 'run' && (now - st.start >= st.round.eventAt + st.round.tailMs || st.taps.every((x) => x !== null))) {
       st.deltas = scoreTiming(st.taps, st.round.eventAt, st.round.scoring);
       st.deltas.forEach((d, i) => d !== 0 && p.award(i, d));
       st.phase = 'solution';
@@ -354,7 +355,8 @@ export const TimingRunner = forwardRef<RunnerApi, RunnerProps & { game: TimingGa
   const round = st.round;
   const View = p.game.View;
   const solved = st.phase === 'solution';
-  const t = solved && round ? round.eventAt + round.tailMs : Math.max(0, p.clock.now() - st.start);
+  // Negative before the round starts (short lead-in); views handle that themselves
+  const t = solved && round ? round.eventAt + round.tailMs : p.clock.now() - st.start;
   return (
     <Board
       faces={p.faces}
@@ -365,13 +367,15 @@ export const TimingRunner = forwardRef<RunnerApi, RunnerProps & { game: TimingGa
         let solution: ReactNode;
         if (solved && round) {
           const d = st.deltas[i];
-          const text = tapT === null ? 'Nicht getippt' : formatOffset(tapT - round.eventAt);
+          const text =
+            tapT === null ? 'Nicht getippt' : round.describeTap ? `${round.describeTap(tapT)} · ${formatOffset(tapT - round.eventAt)}` : formatOffset(tapT - round.eventAt);
           solution = <Solution kind={d > 0 ? 'ok' : d < 0 ? 'err' : 'info'} text={text} />;
         }
         return p.chrome(
           i,
           <>
-            {round && <View view={round.view} t={t} size={size} solved={solved} />}
+            {/* Solution: each player sees the moment of their own tap */}
+            {round && <View view={round.view} t={solved && tapT !== null ? tapT : t} size={size} solved={solved} />}
             {!solved && tapT !== null && <div className="tapped-badge">getippt</div>}
           </>,
           { solution, keyHint: p.keyHints?.[i] },

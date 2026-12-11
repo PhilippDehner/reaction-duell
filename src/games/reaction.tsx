@@ -10,25 +10,30 @@ const GREEN = '#22c55e';
 const DECOYS_2 = ['#ef4444', '#3b82f6', '#eab308', '#f97316', '#a855f7'];
 const DECOYS_3 = [...DECOYS_2, '#9acd32', '#14b8a6', '#84cc16', '#0d9488'];
 
-export const signal: StreamGame<{ color: string | null }> = {
+export const signal: StreamGame<{ color: string | null; colorMs: number }> = {
   kind: 'stream',
   id: 'signal',
   name: 'Signal',
   category: 'reaction',
-  rules: 'Tippt, sobald der Bildschirm grün wird – nicht vorher!',
+  rules: 'Der Bildschirm ist grau. Tippt, sobald er grün wird (wie der kleine Kreis oben) – nicht vorher! Andere Farben zählen nicht.',
   create({ rng, difficulty, intervalMs }) {
     return {
       next(wantHit) {
-        if (wantHit) return { view: { color: GREEN }, hit: true, durationMs: intervalMs, line: false, explain: 'Grün!' };
-        const color = difficulty === 1 || rng.chance(0.35) ? null : rng.pick(difficulty === 2 ? DECOYS_2 : DECOYS_3);
-        return { view: { color }, hit: false, durationMs: rng.int(700, 2200), line: false };
+        if (wantHit) return { view: { color: GREEN, colorMs: Infinity }, hit: true, durationMs: intervalMs, line: false, explain: 'Grün!' };
+        // Grey, or (from medium) a short flash of another colour that turns back to grey
+        if (difficulty === 1 || rng.chance(0.35)) return { view: { color: null, colorMs: 0 }, hit: false, durationMs: rng.int(700, 2200), line: false };
+        const colorMs = rng.int(450, 900);
+        const color = rng.pick(difficulty === 2 ? DECOYS_2 : DECOYS_3);
+        return { view: { color, colorMs }, hit: false, durationMs: colorMs + rng.int(600, 1600), line: false };
       },
     };
   },
-  View({ view }) {
+  View({ view, t }) {
+    const color = view.color && t < view.colorMs ? view.color : 'var(--zone)';
     return (
-      <div className="g-fill" style={{ background: view.color ?? 'transparent' }}>
-        {!view.color && <Big size={10} style={{ opacity: 0.35 }}>…</Big>}
+      <div className="g-fill" style={{ background: color }}>
+        {/* Reference: this is the green to tap on */}
+        <div className="signal-ref" style={{ background: GREEN }} />
       </div>
     );
   },
@@ -41,10 +46,10 @@ export const mash: MashGame = {
   id: 'mash',
   name: 'Schnelltippen',
   category: 'reaction',
-  rules: 'Tippt 10 Sekunden lang so schnell ihr könnt! Wer am häufigsten tippt, bekommt den Punkt.',
+  rules: 'Tippt 5 Sekunden lang so schnell ihr könnt! Wer am häufigsten tippt, bekommt den Punkt.',
   noDifficulty: true,
   long: true,
-  durationMs: 10000,
+  durationMs: 5000,
 };
 
 /* ---------- Kollision ---------- */
@@ -53,6 +58,8 @@ interface CollisionView {
   eventAt: number;
   speed: number;
   zone: number;
+  /** Ball radius (fraction of the width) */
+  radius: number;
 }
 
 export const collision: TimingGame<CollisionView> = {
@@ -69,16 +76,17 @@ export const collision: TimingGame<CollisionView> = {
     return {
       next() {
         const eventAt = Math.round((0.47 / speed) * 1000 + rng.int(0, 1200));
-        return { view: { eventAt, speed, zone }, eventAt, scoring: 'before', tailMs: 1000 };
+        return { view: { eventAt, speed, zone, radius: [0, 0.07, 0.06, 0.045][difficulty] }, eventAt, scoring: 'before', tailMs: 1000 };
       },
     };
   },
-  View({ view, t, size, solved }) {
+  View({ view, t: rawT, size, solved }) {
+    const t = Math.max(0, rawT);
     const dt = (view.eventAt - t) / 1000;
     const gap = Math.max(0, view.speed * dt);
     const W = size.w;
     const H = Math.max(40, size.h * 0.4);
-    const r = Math.min(0.045 * W, H * 0.3);
+    const r = Math.min(view.radius * W, H * 0.4);
     const xl = W / 2 - r - gap * W;
     const xr = W / 2 + r + gap * W;
     const hit = t >= view.eventAt;
@@ -87,8 +95,9 @@ export const collision: TimingGame<CollisionView> = {
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
           <circle cx={xl} cy={H / 2} r={r} fill="#e53935" />
           <circle cx={xr} cy={H / 2} r={r} fill="#1e88e5" />
-          {!(solved && hit) && <rect x={(0.5 - view.zone / 2) * W} y="0" width={view.zone * W} height={H} fill="var(--zone)" rx="6" />}
-          {hit && solved && <circle cx={W / 2} cy={H / 2} r={r * 2.2} fill="none" stroke="#f59e0b" strokeWidth="5" />}
+          {/* Solution (at the moment of the player's tap): zone uncovered, collision point marked */}
+          {!solved && <rect x={(0.5 - view.zone / 2) * W} y="0" width={view.zone * W} height={H} fill="var(--zone)" rx="6" />}
+          {solved && <circle cx={W / 2} cy={H / 2} r={r * 2.2} fill="none" stroke="#f59e0b" strokeWidth="5" strokeDasharray={hit ? undefined : '8 6'} />}
         </svg>
       </div>
     );
@@ -113,14 +122,17 @@ export const countdown: TimingGame<CountdownView> = {
   create({ rng, difficulty }) {
     return {
       next() {
-        const hideSecs = difficulty === 1 ? rng.int(18, 24) / 10 : difficulty === 2 ? rng.int(30, 50) / 10 : rng.int(50, 80) / 10;
-        const from = Math.ceil(hideSecs) + rng.int(2, 4);
+        // Whole seconds: the display disappears exactly when the number changes
+        const hideSecs = difficulty === 1 ? rng.int(2, 3) : difficulty === 2 ? rng.int(3, 5) : rng.int(5, 8);
+        const from = hideSecs + rng.int(2, 4);
         const eventAt = from * 1000;
         return { view: { from, hideAt: eventAt - hideSecs * 1000 }, eventAt, scoring: 'before', tailMs: 1000 };
       },
     };
   },
   View({ view, t, solved }) {
+    // Lead-in before the start: no number yet, so the first second is a real second
+    if (t < 0) return null;
     const remaining = Math.max(0, Math.ceil((view.from * 1000 - t) / 1000));
     const visible = t < view.hideAt || solved;
     return (

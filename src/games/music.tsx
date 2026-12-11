@@ -1,7 +1,7 @@
 import type { Rng } from '../lib/rng';
 import type { Difficulty } from '../lib/settings';
 import { pickFresh } from '../lib/seen';
-import { MORSE, morseTiming, morseVibration, playAnimal, playMorse, ANIMAL_LENGTH } from '../lib/audio';
+import { MORSE, morseTiming, morseVibration, playAnimal, playMorse, preloadAnimals, ANIMAL_LENGTH } from '../lib/audio';
 import { vibrate } from '../lib/device';
 import Icon from '../components/Icon';
 import Staff, { type Clef } from '../music/Staff';
@@ -21,8 +21,10 @@ export interface NoteTask {
   name: string;
 }
 
-/** Steps of the lowest and highest note per clef (with up to 2 ledger lines). */
+/** Steps of the lowest and highest note per clef (up to 1 ledger line). */
 const RANGE: Record<Clef, [number, number]> = { treble: [4 * 7 + 0, 5 * 7 + 5], bass: [2 * 7 + 2, 3 * 7 + 4] };
+/** Single notes on "schwer": up to 3 ledger lines */
+const RANGE_HARD: Record<Clef, [number, number]> = { treble: [3 * 7 + 3, 6 * 7 + 2], bass: [1 * 7 + 5, 4 * 7 + 4] };
 
 /** Single notes avoid Eis, His, Fes, Ces. */
 function plainAcc(rng: Rng, letter: number): number {
@@ -42,7 +44,7 @@ export function noteTask(rng: Rng, d: Difficulty): NoteTask {
     const notes = triad(base, minor) ?? [base];
     return { clef, notes, name: chordName(root, minor) };
   }
-  const [lo, hi] = RANGE[clef];
+  const [lo, hi] = (d === 3 ? RANGE_HARD : RANGE)[clef];
   const s = rng.int(lo, hi);
   const n = fromStep(s);
   n.acc = d === 1 ? 0 : plainAcc(rng, n.letter) * (rng.chance(0.5) ? 1 : 0);
@@ -216,6 +218,7 @@ export const animalSound: StreamGame<{ icon: string; name: string }> = {
   rules: 'Ein Tierbild erscheint und ein Tierlaut ertönt. Tippt, wenn Bild und Laut zusammenpassen.',
   create({ rng, difficulty, intervalMs }) {
     const list = ANIMALS.filter((a) => a.level <= difficulty);
+    preloadAnimals();
     return {
       next(wantHit) {
         const shown = pickFresh('animal', rng, list, (a) => a.id);
@@ -229,9 +232,7 @@ export const animalSound: StreamGame<{ icon: string; name: string }> = {
           hit: wantHit,
           durationMs: ANIMAL_LENGTH[sound.id] + intervalMs,
           explain: wantHit ? undefined : `Das war: ${sound.name}`,
-          effect: () => {
-            playAnimal(sound.id);
-          },
+          effect: () => playAnimal(sound.id),
         };
       },
     };
@@ -269,7 +270,8 @@ function morseGame(id: string, name: string, mode: 'sound' | 'vibration'): Strea
         : 'Ein Morsecode steht da (Punkte und Striche). Dann vibriert das Gerät ein Morsezeichen. Tippt, wenn es zum angezeigten Code passt.',
     create({ rng, difficulty, intervalMs }) {
       const letters = morseLetters(difficulty);
-      const unit = mode === 'vibration' ? [0, 140, 110, 85][difficulty] : [0, 120, 95, 70][difficulty];
+      // Dot length in ms per difficulty (sound: about 10, 15 and 24 words per minute)
+      const unit = mode === 'vibration' ? [0, 140, 100, 65][difficulty] : [0, 120, 80, 50][difficulty];
       return {
         next(wantHit) {
           const letter = pickFresh(id, rng, letters, (l) => l);

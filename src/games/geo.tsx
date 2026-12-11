@@ -2,7 +2,7 @@ import type { Rng } from '../lib/rng';
 import type { Difficulty } from '../lib/settings';
 import { pickFresh } from '../lib/seen';
 import Icon from '../components/Icon';
-import { countriesFor, flagUrl, SIMILAR_FLAGS, type Country } from '../data/countries';
+import { CONTINENT, countriesFor, flagUrl, SIMILAR_FLAGS, type Country } from '../data/countries';
 import type { StreamGame } from './types';
 import { Big, Center, Task } from './parts';
 
@@ -64,7 +64,10 @@ export const capital: StreamGame<{ country: string; city: string }> = {
     return {
       next(wantHit) {
         const c = pickFresh('capital', rng, list, (x) => x.code);
-        const other = wantHit ? c : rng.pick(list.filter((x) => x.capital !== c.capital));
+        const others = list.filter((x) => x.capital !== c.capital);
+        // Hard: usually a capital from the same continent
+        const near = others.filter((x) => CONTINENT[x.code] === CONTINENT[c.code]);
+        const other = wantHit ? c : rng.pick(difficulty === 3 && near.length && rng.chance(0.75) ? near : others);
         return {
           view: { country: c.name, city: other.capital! },
           hit: wantHit,
@@ -87,11 +90,11 @@ export const capital: StreamGame<{ country: string; city: string }> = {
 /* ---------- Population / area ---------- */
 
 /** Minimum ratio between the two countries per difficulty (differences get smaller but stay clear). */
-export const MIN_RATIO: Record<Difficulty, number> = { 1: 4, 2: 2, 3: 1.3 };
+export const MIN_RATIO: Record<Difficulty, number> = { 1: 6, 2: 3, 3: 1.8 };
 
 export function comparePair(rng: Rng, list: Country[], key: 'pop' | 'area', d: Difficulty): [Country, Country] {
   const min = MIN_RATIO[d];
-  const max = d === 1 ? Infinity : d === 2 ? 8 : 2.5;
+  const max = d === 1 ? Infinity : d === 2 ? 12 : 4;
   for (let i = 0; i < 500; i++) {
     const [a, b] = rng.sample(list, 2);
     const r = Math.max(a[key], b[key]) / Math.min(a[key], b[key]);
@@ -158,6 +161,34 @@ export const DIRECTIONS = [
   'Süd', 'Süd-Südwest', 'Südwest', 'West-Südwest', 'West', 'West-Nordwest', 'Nordwest', 'Nord-Nordwest',
 ];
 
+/** Compass with rose (N, O, S, W and ticks) and a needle pointing to direction `dir` (0 … 15). */
+export function Compass({ dir, size }: { dir: number; size: string }) {
+  const ticks = Array.from({ length: 16 }, (_, i) => i);
+  return (
+    <svg viewBox="-50 -50 100 100" style={{ width: size, height: size }} className="compass">
+      <circle r="48" fill="var(--surface-2)" stroke="currentColor" strokeWidth="2" />
+      <circle r="38" fill="var(--surface)" stroke="currentColor" strokeWidth="0.6" opacity="0.6" />
+      {ticks.map((i) => {
+        const len = i % 4 === 0 ? 6 : i % 2 === 0 ? 4 : 2.5;
+        return <line key={i} x1="0" y1={-38} x2="0" y2={-38 + len} stroke="currentColor" strokeWidth={i % 2 === 0 ? 1.4 : 0.8} transform={`rotate(${i * 22.5})`} />;
+      })}
+      {(['N', 'O', 'S', 'W'] as const).map((l, i) => {
+        const a = (i * Math.PI) / 2;
+        return (
+          <text key={l} x={Math.sin(a) * 43} y={-Math.cos(a) * 43} textAnchor="middle" dominantBaseline="central" fontSize="8" fontWeight="800" fill={l === 'N' ? '#c62f2f' : 'currentColor'}>
+            {l}
+          </text>
+        );
+      })}
+      {/* pointer: the tip shows the direction */}
+      <g transform={`rotate(${dir * 22.5})`}>
+        <polygon points="0,-34 6,-22 2,-22 2,22 -2,22 -2,-22 -6,-22" fill="var(--accent)" />
+      </g>
+      <circle r="3" fill="currentColor" />
+    </svg>
+  );
+}
+
 export const compass: StreamGame<{ dir: number; name: string }> = {
   kind: 'stream',
   id: 'compass',
@@ -182,7 +213,7 @@ export const compass: StreamGame<{ dir: number; name: string }> = {
   View({ view }) {
     return (
       <Center gap={4}>
-        <Icon name="navigation" size="42cqmin" rotate={view.dir * 22.5} color="var(--accent)" />
+        <Compass dir={view.dir} size="46cqmin" />
         <Big size={view.name.length > 10 ? 8.5 : 11}>{view.name}</Big>
       </Center>
     );

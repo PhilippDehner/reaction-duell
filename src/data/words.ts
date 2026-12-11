@@ -15,6 +15,18 @@ function pairs(level: 1 | 2 | 3, list: P[]): WordPair[] {
   return list.map(([a, b, topic]) => ({ a, b, level, topic }));
 }
 
+const VERBS = new Set(
+  ('lachen weinen kommen gehen geben nehmen fragen antworten kaufen verkaufen gewinnen verlieren erlauben verbieten ' +
+    'steigen fallen vergessen erinnern triumphieren scheitern akzeptieren ablehnen beginnen anfangen sprechen reden ' +
+    'schauen gucken laufen rennen wählen aussuchen bekommen erhalten helfen unterstützen zeigen vorführen siegen gestatten billigen').split(' '),
+);
+
+/** Word class: nouns are capitalized, verbs are listed, everything else is an adjective or adverb. */
+export function wordClass(w: string): 'noun' | 'verb' | 'adj' {
+  if (w[0] !== w[0].toLowerCase()) return 'noun';
+  return VERBS.has(w) ? 'verb' : 'adj';
+}
+
 /* ---------- Opposites ---------- */
 
 export const OPPOSITES: WordPair[] = [
@@ -47,7 +59,7 @@ export const OPPOSITES: WordPair[] = [
     ['offensiv', 'defensiv', 'tactic'], ['progressiv', 'konservativ', 'politics'], ['maximal', 'minimal', 'limit'], ['Synonym', 'Antonym', 'language'],
     ['dilettantisch', 'professionell', 'skill'], ['akut', 'chronisch', 'disease'], ['implizit', 'explizit', 'clarity'], ['Zenit', 'Nadir', 'astronomy'],
     ['heterogen', 'homogen', 'mixture'], ['Prolog', 'Epilog', 'book'], ['Monolog', 'Dialog', 'speech'], ['Altruismus', 'Egoismus', 'ethics'],
-    ['euphorisch', 'deprimiert', 'mood'], ['triumphieren', 'scheitern', 'game'], ['akzeptieren', 'ablehnen', 'decision'], ['Konvex', 'Konkav', 'shape'],
+    ['euphorisch', 'deprimiert', 'mood'], ['triumphieren', 'scheitern', 'game'], ['akzeptieren', 'ablehnen', 'decision'], ['konvex', 'konkav', 'shape'],
   ]),
 ];
 

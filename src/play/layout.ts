@@ -93,5 +93,9 @@ export function computeLayout(W: number, H: number, players: PlayerCount, mode: 
       rot: r.rot - 90,
     }));
   }
-  return rects.map((r) => ({ ...r, ...contentSize(r.w, r.h, r.rot) }));
+  // Same content size for every player (the largest that fits into every area), so nobody has an advantage
+  const sizes = rects.map((r) => contentSize(r.w, r.h, r.rot));
+  const cw = Math.min(...sizes.map((x) => x.cw));
+  const ch = Math.min(...sizes.map((x) => x.ch));
+  return rects.map((r) => ({ ...r, cw, ch }));
 }

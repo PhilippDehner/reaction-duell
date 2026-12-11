@@ -15,7 +15,8 @@
   "dependencies": {
     "flag-icons": "^7.6.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vexflow": "^4.2.5"
   },
   "devDependencies": {
     "@iconify-json/mdi": "^1.2.3",

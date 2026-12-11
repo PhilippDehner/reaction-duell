@@ -150,6 +150,9 @@ describe('computeLayout', () => {
             expect(f.x + f.w).toBeLessThanOrEqual(W + 0.01);
             expect(f.y + f.h).toBeLessThanOrEqual(H + 0.01);
             expect(f.cw).toBeGreaterThan(50);
+            // equal content size for everyone
+            expect(f.cw).toBe(faces[0].cw);
+            expect(f.ch).toBe(faces[0].ch);
           }
           for (let i = 0; i < faces.length; i++) for (let j = i + 1; j < faces.length; j++) expect(overlap(faces[i], faces[j])).toBe(false);
         });

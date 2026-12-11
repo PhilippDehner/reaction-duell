@@ -59,6 +59,13 @@ interface HandView {
   rate: number;
 }
 
+/** Clock reading (12-hour, fractional minutes) t ms after round start. */
+function clockAt(start: number, rate: number, t: number): { h: number; m: number } {
+  const total = (((start + (rate * t) / 1000) % 720) + 720) % 720;
+  const h = Math.floor(total / 60);
+  return { h: h === 0 ? 12 : h, m: total % 60 };
+}
+
 export const clockHand: TimingGame<HandView> = {
   kind: 'timing',
   id: 'clockhand',
@@ -67,24 +74,34 @@ export const clockHand: TimingGame<HandView> = {
   rules: 'Oben steht eine Uhrzeit, die Uhr läuft im Zeitraffer. Jeder tippt einmal, wenn die Uhr genau diese Zeit zeigt. Wer am genauesten tippt, bekommt den Punkt.',
   long: true,
   create({ rng, difficulty }) {
-    const rate = [0, 60, 40, 25][difficulty];
+    // Clock minutes per second (easy: quarter hours, slow enough to aim at)
+    const rate = [0, 30, 40, 25][difficulty];
     return {
       next() {
         const target = randomTime(rng, difficulty);
         const eventAt = rng.int(3000, 6000);
         const targetMin = (target.h % 12) * 60 + target.m;
         const start = targetMin - (rate * eventAt) / 1000;
-        return { view: { target, start, rate }, eventAt, scoring: 'absolute', tailMs: 1200, explain: `Ziel: ${formatTime(target.h, target.m)}` };
+        return {
+          view: { target, start, rate },
+          eventAt,
+          scoring: 'absolute',
+          tailMs: 1200,
+          explain: `Ziel: ${formatTime(target.h, target.m)}`,
+          describeTap: (t) => {
+            const { h, m } = clockAt(start, rate, t);
+            return formatTime(h, Math.floor(m));
+          },
+        };
       },
     };
   },
   View({ view, t }) {
-    const total = (((view.start + (view.rate * t) / 1000) % 720) + 720) % 720;
-    const h = Math.floor(total / 60);
+    const { h, m } = clockAt(view.start, view.rate, t);
     return (
       <Center gap={3}>
         <Task>{formatTime(view.target.h, view.target.m)}</Task>
-        <AnalogClock hours={h} minutes={total % 60} size="62cqmin" />
+        <AnalogClock hours={h} minutes={m} size="62cqmin" />
       </Center>
     );
   },

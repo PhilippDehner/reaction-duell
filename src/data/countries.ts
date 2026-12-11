@@ -196,6 +196,22 @@ function rows(level: 1 | 2 | 3, list: Row[]): Country[] {
 
 export const COUNTRIES: Country[] = [...rows(1, L1), ...rows(2, L2), ...rows(3, L3)];
 
+export type Continent = 'europe' | 'asia' | 'africa' | 'north-america' | 'south-america' | 'oceania';
+
+const CONTINENT_CODES: Record<Continent, string> = {
+  europe: 'de fr it es gb at ch nl be pl dk se no fi pt gr ie cz hu ru ua hr is lu sk si ro bg rs ee lv lt by ba al mk me mt cy md li ad sm mc',
+  asia: 'tr cn jp in kr th sa ir iq id pk vn ph my sg kp ae qa af np bd kz mn sy jo lb ge am az uz mm kh la tm kg tj bt mv bn tl ye om kw bh',
+  africa: 'eg za ma ng ke et dz tn gh sn cm tz ug cd ao sd ly td ne ml bf mr gn sl lr ci tg bj ga cg cf er dj so rw bi mw zm zw mz mg na bw ls ss',
+  'north-america': 'us ca mx cu jm ht do gt hn sv ni cr pa tt bs bb',
+  'south-america': 'br ar cl co pe ve ec uy py gy sr',
+  oceania: 'au nz pg fj ws',
+};
+
+/** Continent of a country (Russia and Turkey: by their capital). */
+export const CONTINENT: Record<string, Continent> = Object.fromEntries(
+  Object.entries(CONTINENT_CODES).flatMap(([c, codes]) => codes.split(' ').map((code) => [code, c as Continent])),
+);
+
 /** Flags that look alike (used on "schwer" for wrong pairs). */
 export const SIMILAR_FLAGS: string[][] = [
   ['ro', 'td'],

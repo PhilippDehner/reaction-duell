@@ -133,6 +133,7 @@ export const count: StreamGame<{ target: number; dots: Dot[] }> = {
   id: 'count',
   name: 'Zählen',
   category: 'math',
+  reading: 'hard',
   rules: 'Oben steht eine Zahl. Tippt, wenn genau so viele Punkte zu sehen sind.',
   create({ rng, difficulty }) {
     const max = [0, 5, 10, 15][difficulty];
@@ -252,7 +253,7 @@ export const order: StreamGame<{ digits: number[] }> = {
   category: 'math',
   rules: 'Ziffern stehen nebeneinander. Tippt, wenn sie aufsteigend sortiert sind (die kleinste links).',
   create({ rng, difficulty }) {
-    const n = difficulty + 1;
+    const n = [0, 2, 4, 6][difficulty];
     return {
       next(wantHit) {
         const set = rng.sample([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], n);
@@ -275,7 +276,7 @@ export const order: StreamGame<{ digits: number[] }> = {
   View({ view }) {
     return (
       <Center>
-        <Big size={26} style={{ letterSpacing: '0.25em' }}>
+        <Big size={view.digits.length > 4 ? 19 : 26} style={{ letterSpacing: '0.25em' }}>
           {view.digits.join('')}
         </Big>
       </Center>
@@ -335,10 +336,10 @@ export const roman: StreamGame<{ roman: string; arabic: number }> = {
   rules: 'Eine römische und eine arabische Zahl. Tippt, wenn beide gleich sind.',
   reading: true,
   create({ rng, difficulty }) {
-    const max = [0, 20, 100, 3999][difficulty];
+    const max = [0, 12, 50, 500][difficulty];
     return {
       next(wantHit) {
-        const n = difficulty === 3 && rng.chance(0.7) ? rng.int(100, max) : rng.int(1, max);
+        const n = difficulty === 3 && rng.chance(0.4) ? rng.int(100, max) : rng.int(1, difficulty === 3 ? 100 : max);
         const shown = wantHit ? n : romanDecoy(rng, n, max);
         return { view: { roman: toRoman(n), arabic: shown }, hit: wantHit, explain: `${toRoman(n)} = ${n}` };
       },

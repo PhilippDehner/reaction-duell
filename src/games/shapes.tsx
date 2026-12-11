@@ -1,9 +1,10 @@
+import { useEffect, useMemo, useState } from 'react';
 import type { Rng } from '../lib/rng';
 import type { Difficulty } from '../lib/settings';
 import Icon from '../components/Icon';
 import { SYMBOL_COLORS, SYMBOL_GROUPS, SYMBOLS_EASY, SYMBOLS_MORE } from '../data/symbols';
 import type { StreamGame } from './types';
-import { Big, Center, Die } from './parts';
+import { Center, Die } from './parts';
 
 /* ---------- Colors ---------- */
 
@@ -26,49 +27,6 @@ export const COLORS: NamedColor[] = [
 export function colorsFor(d: Difficulty): NamedColor[] {
   return COLORS.slice(0, [0, 4, 6, 8][d]);
 }
-
-interface ColorView {
-  word: string;
-  ink: string;
-  bg: string | null;
-}
-
-export const color: StreamGame<ColorView> = {
-  kind: 'stream',
-  id: 'color',
-  name: 'Farbe',
-  category: 'shapes',
-  rules: 'Ein Farbwort steht in einer Schriftfarbe. Tippt, wenn Wort und Schriftfarbe übereinstimmen. Der Hintergrund lenkt nur ab!',
-  create({ rng, difficulty }) {
-    const colors = colorsFor(difficulty);
-    return {
-      next(wantHit) {
-        const word = rng.pick(colors);
-        const ink = wantHit ? word : rng.pick(colors.filter((c) => c !== word));
-        let bg: string | null = null;
-        if (difficulty >= 2) {
-          const others = colors.filter((c) => c !== ink);
-          // Hard: sometimes the background has the color the word names
-          bg = difficulty === 3 && word !== ink && rng.chance(0.4) ? word.hex : rng.pick(others.filter((c) => c !== word)).hex;
-        }
-        return {
-          view: { word: word.name, ink: ink.hex, bg },
-          hit: wantHit,
-          explain: wantHit ? `${word.name} in ${word.name}` : `Schriftfarbe: ${ink.name}`,
-        };
-      },
-    };
-  },
-  View({ view }) {
-    return (
-      <div className="g-fill" style={{ background: view.bg ?? '#3a3d44' }}>
-        <Big size={20} color={view.ink} style={{ fontWeight: 900, textShadow: '0 0 0.06em rgba(255,255,255,0.35)' }}>
-          {view.word}
-        </Big>
-      </div>
-    );
-  },
-};
 
 /* ---------- Symbols ---------- */
 
@@ -103,14 +61,209 @@ export const symbols: StreamGame<SymbolsView> = {
       },
     };
   },
-  View({ view }) {
+  View({ view, solved }) {
     const size = view.symbols.length <= 2 ? 34 : view.symbols.length === 3 ? 27 : 21;
+    // Solution: mark the two equal symbols, dim the others
+    const dup = view.symbols.find((x, i) => view.symbols.indexOf(x) !== i);
     return (
       <Center gap={3} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {view.symbols.map((s, i) => (
-          <Icon key={i} name={s} size={`${size}cqmin`} color={view.color} />
-        ))}
+        {view.symbols.map((s, i) => {
+          const mark = solved && dup !== undefined;
+          return (
+            <span key={i} className={mark && s === dup ? 'sym-match' : undefined} style={{ display: 'inline-flex', opacity: mark && s !== dup ? 0.3 : 1 }}>
+              <Icon name={s} size={`${size}cqmin`} color={view.color} />
+            </span>
+          );
+        })}
       </Center>
+    );
+  },
+};
+
+/* ---------- Double (symbols change one after another) ---------- */
+
+interface DoubleView {
+  slots: string[];
+  /** Slot that changed last */
+  changed: number;
+  color: string;
+}
+
+export const double: StreamGame<DoubleView> = {
+  kind: 'stream',
+  id: 'double',
+  name: 'Doppelt',
+  category: 'shapes',
+  rules: 'Mehrere verschiedene Symbole, die der Reihe nach wechseln. Tippt, sobald ein Symbol zweimal zu sehen ist.',
+  create({ rng, difficulty }) {
+    const n = [0, 4, 6, 8][difficulty];
+    let pool: string[] = [];
+    let slots: string[] = [];
+    let pos = 0;
+    let color = '';
+    // Start: all different
+    const reset = () => {
+      pool = bandPool(rng, difficulty);
+      slots = rng.sample(pool, n);
+      pos = rng.int(0, n - 1);
+      color = rng.pick(SYMBOL_COLORS);
+    };
+    reset();
+    return {
+      next(wantHit) {
+        const others = slots.filter((_, i) => i !== pos);
+        // Hit: a symbol that is already shown elsewhere; otherwise one that is nowhere on the screen
+        const sym = wantHit ? rng.pick(others) : rng.pick(pool.filter((x) => !slots.includes(x)));
+        slots = slots.slice();
+        slots[pos] = sym;
+        const changed = pos;
+        pos = (pos + 1) % n;
+        return { view: { slots, changed, color }, hit: wantHit };
+      },
+      reset,
+    };
+  },
+  View({ view, solved }) {
+    const n = view.slots.length;
+    const cols = n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    const size = n <= 4 ? 26 : n <= 6 ? 21 : 17;
+    const dup = view.slots.find((x, i) => view.slots.indexOf(x) !== i);
+    return (
+      <Center>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, auto)`, gap: '4cqmin' }}>
+          {view.slots.map((s, i) => {
+            const mark = solved && dup !== undefined;
+            return (
+              <span
+                key={`${i}-${s}`}
+                className={[i === view.changed ? 'sym-pop' : '', mark && s === dup ? 'sym-match' : ''].join(' ')}
+                style={{ display: 'inline-flex', opacity: mark && s !== dup ? 0.3 : 1 }}
+              >
+                <Icon name={s} size={`${size}cqmin`} color={view.color} />
+              </span>
+            );
+          })}
+        </div>
+      </Center>
+    );
+  },
+};
+
+/* ---------- Four in a row ---------- */
+
+/** First line of 4 equal discs (horizontal, vertical or diagonal) as cell indices, or null. Cells: 0 empty, 1/2 colour */
+export function findFour(cells: number[], size: number): number[] | null {
+  const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const c = cells[y * size + x];
+      if (!c) continue;
+      for (const [dx, dy] of dirs) {
+        const line = [0, 1, 2, 3].map((k) => [x + dx * k, y + dy * k]);
+        if (line.every(([lx, ly]) => lx >= 0 && ly >= 0 && lx < size && ly < size && cells[ly * size + lx] === c)) return line.map(([lx, ly]) => ly * size + lx);
+      }
+    }
+  return null;
+}
+
+/** Longest line of equal discs through cell i. */
+function longestRun(cells: number[], size: number, i: number): number {
+  const c = cells[i];
+  const x0 = i % size;
+  const y0 = Math.floor(i / size);
+  let best = 1;
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    let n = 1;
+    for (const sgn of [1, -1])
+      for (let k = 1; ; k++) {
+        const x = x0 + sgn * dx * k;
+        const y = y0 + sgn * dy * k;
+        if (x < 0 || y < 0 || x >= size || y >= size || cells[y * size + x] !== c) break;
+        n++;
+      }
+    best = Math.max(best, n);
+  }
+  return best;
+}
+
+interface FourView {
+  size: number;
+  cells: number[];
+  last: number;
+  line: number[] | null;
+}
+
+const FOUR_COLORS = ['', '#e53935', '#1e63d8'];
+
+export const fourRow: StreamGame<FourView> = {
+  kind: 'stream',
+  id: 'fourrow',
+  name: 'Vier in einer Reihe',
+  category: 'shapes',
+  rules: 'Ein Raster füllt sich nach und nach mit roten und blauen Steinen. Tippt, sobald irgendwo 4 gleiche in einer Reihe liegen – waagrecht, senkrecht oder diagonal.',
+  create({ rng, difficulty }) {
+    const size = [0, 5, 6, 7][difficulty];
+    let cells: number[] = [];
+    /** All possible moves (cell, colour) and whether they complete a line of 4 */
+    const moves = () =>
+      cells.flatMap((c, i) =>
+        c
+          ? []
+          : [1, 2].map((col) => {
+              const next = cells.slice();
+              next[i] = col;
+              return { i, col, four: findFour(next, size) !== null, run: longestRun(next, size, i) };
+            }),
+      );
+    // Start with a partly filled board (no line of 4 yet), so lines come sooner
+    const reset = () => {
+      cells = new Array(size * size).fill(0);
+      for (let k = 0; k < Math.round(size * size * 0.3); k++) {
+        const m = rng.pick(moves().filter((x) => !x.four));
+        cells[m.i] = m.col;
+      }
+    };
+    reset();
+    return {
+      next(wantHit) {
+        let options = moves();
+        // Board (almost) full or no safe move left: start with an empty board
+        if (!options.some((m) => !m.four)) {
+          reset();
+          options = moves();
+        }
+        const wins = options.filter((m) => m.four);
+        const safe = options.filter((m) => !m.four);
+        // Hit wanted but not possible yet: build towards a line (longest run of one colour)
+        const best = Math.max(...safe.map((x) => x.run));
+        const m = wantHit ? (wins.length ? rng.pick(wins) : rng.pick(safe.filter((x) => x.run === best))) : rng.pick(safe);
+        cells = cells.slice();
+        cells[m.i] = m.col;
+        const line = findFour(cells, size);
+        return { view: { size, cells, last: m.i, line }, hit: line !== null };
+      },
+      reset,
+    };
+  },
+  View({ view, solved }) {
+    const { size, cells, last, line } = view;
+    const inLine = new Set(solved ? line ?? [] : []);
+    return (
+      <div className="g-fill">
+        <svg viewBox={`0 0 ${size} ${size}`} style={{ width: '80cqmin', height: '80cqmin' }}>
+          <rect x="0" y="0" width={size} height={size} rx="0.3" fill="var(--surface-2)" />
+          {cells.map((c, i) => {
+            const x = (i % size) + 0.5;
+            const y = Math.floor(i / size) + 0.5;
+            return (
+              <g key={i}>
+                <circle cx={x} cy={y} r="0.38" fill={c ? FOUR_COLORS[c] : 'var(--face-bg)'} className={i === last && !solved ? 'four-new' : undefined} />
+                {inLine.has(i) && <circle cx={x} cy={y} r="0.42" fill="none" stroke="#f59e0b" strokeWidth="0.1" />}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
     );
   },
 };
@@ -198,11 +351,14 @@ interface BandsView {
   color2: string;
 }
 
+/** A symbol counts as visible while any part of it is in the band: its center up to this far outside (band widths) */
+export const BAND_MARGIN = 0.08;
+
 /** Time interval (ms) in which symbol i of a band is visible. */
 export function bandVisible(i: number, spacing: number, speed: number, offset = 0): [number, number] {
-  // Band 1 position: x = 1 - ((i + 1) * spacing + offset) + speed * t (band 2 mirrored); visible while 0 <= x <= 1
-  const start = ((i + 1) * spacing + offset - 1) / speed;
-  return [start * 1000, (start + 1 / speed) * 1000];
+  // Band 1 position: x = 1 - ((i + 1) * spacing + offset) + speed * t (band 2 mirrored); visible while -m <= x <= 1 + m
+  const start = ((i + 1) * spacing + offset - 1 - BAND_MARGIN) / speed;
+  return [start * 1000, (start + (1 + 2 * BAND_MARGIN) / speed) * 1000];
 }
 
 /**
@@ -219,8 +375,8 @@ export function makeBands(
 ): { band1: string[]; band2: string[]; offset: number; window: [number, number] } {
   const offset = spacing / 2;
   const LEN = 80;
-  // Symbols i and i-k of one band are visible together if k * spacing < 1
-  const visibleCount = Math.ceil(1 / spacing) - 1;
+  // Symbols i and i-k of one band are visible together if k * spacing < 1 + 2m
+  const visibleCount = Math.ceil((1 + 2 * BAND_MARGIN) / spacing) - 1;
   const band1: string[] = [];
   for (let i = 0; i < LEN; i++) {
     const recent = band1.slice(Math.max(0, i - visibleCount));
@@ -233,14 +389,16 @@ export function makeBands(
     const [a, b] = bandVisible(j, spacing, speed, offset);
     const recent = band2.slice(Math.max(0, j - visibleCount));
     const overlapping = band1.filter((_, i) => vis1[i][0] < b && vis1[i][1] > a);
-    let candidates: string[];
+    let candidates: string[] = [];
     if (planned < 0 && a >= matchAfterMs) {
-      planned = j;
       candidates = overlapping.filter((s) => !recent.includes(s));
-    } else {
-      candidates = pool.filter((s) => !recent.includes(s) && !overlapping.includes(s));
+      // No usable symbol here: plan the match for the next one (otherwise there would never be a match)
+      if (candidates.length) planned = j;
     }
-    if (candidates.length === 0) candidates = pool.filter((s) => !recent.includes(s));
+    if (!candidates.length) {
+      candidates = pool.filter((s) => !recent.includes(s) && !overlapping.includes(s));
+      if (candidates.length === 0) candidates = pool.filter((s) => !recent.includes(s));
+    }
     band2.push(rng.pick(candidates));
   }
   // First window where the same symbol is visible on both bands
@@ -281,7 +439,7 @@ export const bands: StreamGame<BandsView> = {
     return {
       next() {
         const pool = bandPool(rng, difficulty);
-        const { band1, band2, offset, window } = makeBands(rng, pool, spacing, speed, rng.int(2500, 7000));
+        const { band1, band2, offset, window } = makeBands(rng, pool, spacing, speed, rng.int(1500, 5000));
         return {
           view: { band1, band2, spacing, speed, offset, color2: rng.pick(SYMBOL_COLORS) },
           hit: true,
@@ -337,7 +495,8 @@ export const plusMinus: StreamGame<PlusMinusView> = {
       next() {
         const n = cols * rows;
         const half = Math.floor(n / 2) + 1;
-        const total = Math.min(n, half + Math.ceil(n * 0.15));
+        // Runs until every cell is a plus (unless someone taps)
+        const total = n;
         const order = rng.shuffle(Array.from({ length: n }, (_, i) => i)).slice(0, total);
         // Fast at first, slower near the threshold
         const times: number[] = [];
@@ -358,24 +517,52 @@ export const plusMinus: StreamGame<PlusMinusView> = {
       },
     };
   },
-  View({ view, t, size }) {
+  View({ view, t, size, solved }) {
     const landscape = size.w > size.h;
     const cols = landscape ? view.cols : view.rows;
     const rows = landscape ? view.rows : view.cols;
+    const n = cols * rows;
     let k = 0;
     while (k < view.times.length && view.times[k] <= t) k++;
-    const plus = new Set(view.order.slice(0, k));
+    const plusSet = new Set(view.order.slice(0, k));
+    const isPlus = Array.from({ length: n }, (_, i) => plusSet.has(i));
+    // Solution: minuses of the upper half (from top left) swap one by one with pluses of the
+    // lower half (from the bottom row), so the halves show which sign is in the majority
+    const swaps = useMemo(() => {
+      const upper = Math.floor(rows / 2) * cols;
+      const minusesUp = isPlus.slice(0, upper).flatMap((p, i) => (p ? [] : [i]));
+      const plusesDown: number[] = [];
+      for (let r = rows - 1; r >= Math.floor(rows / 2); r--) for (let c = 0; c < cols; c++) if (isPlus[r * cols + c]) plusesDown.push(r * cols + c);
+      return minusesUp.slice(0, plusesDown.length).map((m, i) => [m, plusesDown[i]] as const);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [solved, k, cols, rows]);
+    const [step, setStep] = useState(0);
+    useEffect(() => {
+      setStep(0);
+      if (!solved || !swaps.length) return;
+      const stepMs = Math.max(15, Math.min(120, 1500 / swaps.length));
+      let i = 0;
+      const id = setInterval(() => {
+        i++;
+        setStep(i);
+        if (i >= swaps.length) clearInterval(id);
+      }, stepMs);
+      return () => clearInterval(id);
+    }, [solved, swaps]);
+    const cells = isPlus.slice();
+    if (solved) for (const [a, b] of swaps.slice(0, step)) [cells[a], cells[b]] = [cells[b], cells[a]];
     return (
       <div className="g-fill">
         <div className="g-pm" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)`, fontSize: `${Math.min(size.w / cols, size.h / rows) * 0.8}px` }}>
-          {Array.from({ length: cols * rows }, (_, i) =>
-            plus.has(i) ? (
+          {cells.map((p, i) =>
+            p ? (
               <span key={i} className="pm-plus">+</span>
             ) : (
               <span key={i} className="pm-minus">−</span>
             ),
           )}
         </div>
+        {solved && <div className="pm-half-line" style={{ top: `${(Math.floor(rows / 2) / rows) * 100}%` }} />}
       </div>
     );
   },
@@ -525,7 +712,21 @@ export function blockMaze(rng: Rng, m: Maze): Maze {
   return { n: m.n, walls };
 }
 
-export const maze: StreamGame<Maze & { path: number[] | null }> = {
+/** Cells reachable from the start (top left). */
+export function reachable(m: Maze): number[] {
+  const seen = new Set([0]);
+  const queue = [0];
+  while (queue.length) {
+    const c = queue.shift()!;
+    for (const d of neighbours(m, c)) if (!seen.has(d)) {
+      seen.add(d);
+      queue.push(d);
+    }
+  }
+  return [...seen];
+}
+
+export const maze: StreamGame<Maze & { path: number[] | null; reach: number[] }> = {
   kind: 'stream',
   id: 'maze',
   name: 'Labyrinth',
@@ -537,12 +738,18 @@ export const maze: StreamGame<Maze & { path: number[] | null }> = {
       next(wantHit) {
         let m = makeMaze(rng, n);
         if (!wantHit) m = blockMaze(rng, m);
-        return { view: { ...m, path: solveMaze(m) }, hit: wantHit, durationMs: Math.round(intervalMs * (1 + n / 20)), explain: wantHit ? 'Es gibt einen Weg.' : 'Kein Weg zum Ziel.' };
+        const path = solveMaze(m);
+        return {
+          view: { ...m, path, reach: path ? [] : reachable(m) },
+          hit: wantHit,
+          durationMs: Math.round(intervalMs * (1.4 + n / 15)),
+          explain: wantHit ? 'Es gibt einen Weg.' : 'Kein Weg zum Ziel.',
+        };
       },
     };
   },
   View({ view, solved }) {
-    const { n, walls, path } = view;
+    const { n, walls, path, reach } = view;
     const lines: string[] = [];
     for (let c = 0; c < n * n; c++) {
       const x = c % n;
@@ -556,6 +763,8 @@ export const maze: StreamGame<Maze & { path: number[] | null }> = {
         <svg viewBox={`-0.3 -0.3 ${n + 0.6} ${n + 0.6}`} style={{ width: '86cqmin', height: '86cqmin' }}>
           <rect x="0" y="0" width="1" height="1" fill="#22c55e" />
           <rect x={n - 1} y={n - 1} width="1" height="1" fill="#ef4444" />
+          {/* No path: everything reachable from the start */}
+          {solved && !path && reach.map((c) => <rect key={c} x={c % n} y={Math.floor(c / n)} width="1" height="1" fill="#f59e0b" opacity="0.45" />)}
           {solved && pts && <polyline points={pts} fill="none" stroke="#f59e0b" strokeWidth="0.3" strokeLinejoin="round" />}
           <path d={lines.join('')} stroke="currentColor" strokeWidth={0.14} strokeLinecap="round" />
           <rect x="0" y="0" width={n} height={n} fill="none" stroke="currentColor" strokeWidth={0.2} />

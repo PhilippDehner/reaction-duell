@@ -2,7 +2,7 @@ import type { Rng } from '../lib/rng';
 import { pickFresh } from '../lib/seen';
 import Icon from '../components/Icon';
 import { OBJECTS } from '../data/objects';
-import { LETTER_WORDS, OPPOSITES, SYNONYMS, type WordPair } from '../data/words';
+import { LETTER_WORDS, OPPOSITES, SYNONYMS, wordClass, type WordPair } from '../data/words';
 import type { StreamGame } from './types';
 import { Big, Center, Task } from './parts';
 
@@ -65,22 +65,37 @@ export const letters: StreamGame<{ task: string; word: string }> = {
   name: 'Buchstaben',
   category: 'words',
   reading: true,
-  rules: 'Oben steht eine Vorgabe wie „3× H“. Tippt, wenn das Wort den Buchstaben genau so oft enthält.',
+  rules: 'Oben steht eine Vorgabe wie „3× H“. Tippt, wenn das Wort den Buchstaben genau so oft enthält. Nach jedem Tipp kommt eine neue Vorgabe.',
   create({ rng, difficulty }) {
     const words = LETTER_WORDS[difficulty];
-    const { letter, n } = chooseLetterTask(rng, words, [0, 2, 3, 4][difficulty]);
-    const hits = words.filter((w) => countLetter(w, letter, true) === n);
-    const misses = words.filter((w) => countLetter(w, letter, true) !== n);
-    // Misses that contain the letter (but a different number of times) are more interesting
-    const near = misses.filter((w) => countLetter(w, letter, true) > 0);
+    let task = '';
+    let letter = '';
+    let n = 0;
+    let hits: string[] = [];
+    let misses: string[] = [];
+    let near: string[] = [];
+    // New task (e.g. "3× H") at the start and after every tap or missed hit
+    const newTask = () => {
+      let next: { letter: string; n: number };
+      do next = chooseLetterTask(rng, words, [0, 2, 3, 4][difficulty]);
+      while (`${next.n}× ${next.letter}` === task && rng.chance(0.9));
+      ({ letter, n } = next);
+      task = `${n}× ${letter}`;
+      hits = words.filter((w) => countLetter(w, letter, true) === n);
+      misses = words.filter((w) => countLetter(w, letter, true) !== n);
+      // Misses that contain the letter (but a different number of times) are more interesting
+      near = misses.filter((w) => countLetter(w, letter, true) > 0);
+    };
+    newTask();
     return {
       next(wantHit) {
         const pool = wantHit ? hits : rng.chance(0.7) && near.length ? near : misses;
         const word = pickFresh('letters', rng, pool, (w) => w);
         const shown = difficulty === 3 ? word : word.toUpperCase();
         const c = countLetter(word, letter, true);
-        return { view: { task: `${n}× ${letter}`, word: shown }, hit: c === n, explain: `${c}× ${letter}` };
+        return { view: { task, word: shown }, hit: c === n, explain: `${c}× ${letter}` };
       },
+      reset: newTask,
     };
   },
   View({ view }) {
@@ -88,6 +103,50 @@ export const letters: StreamGame<{ task: string; word: string }> = {
       <Center gap={5}>
         <Task>{view.task}</Task>
         <Big size={view.word.length > 14 ? 7 : view.word.length > 9 ? 9.5 : 13}>{view.word}</Big>
+      </Center>
+    );
+  },
+};
+
+/* ---------- Alphabetical order ---------- */
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+export const alphabet: StreamGame<{ letters: string[] }> = {
+  kind: 'stream',
+  id: 'alphabet',
+  name: 'Alphabet',
+  category: 'words',
+  rules: 'Buchstaben stehen nebeneinander. Tippt, wenn sie in der Reihenfolge des Alphabets stehen (A links).',
+  create({ rng, difficulty }) {
+    const n = [0, 2, 4, 6][difficulty];
+    return {
+      next(wantHit) {
+        // Hard: letters from a narrow part of the alphabet (e.g. M N P R S T)
+        const from = difficulty === 3 ? rng.int(0, ALPHABET.length - 10) : 0;
+        const pool = difficulty === 3 ? ALPHABET.slice(from, from + 10) : ALPHABET;
+        const sorted = rng.sample(pool, n).sort();
+        let letters = sorted;
+        if (!wantHit) {
+          do letters = rng.shuffle(sorted);
+          while (letters.every((l, i) => l === sorted[i]));
+          // Medium and hard: often only two neighbours swapped
+          if (difficulty >= 2 && rng.chance(0.6)) {
+            const i = rng.int(0, n - 2);
+            letters = sorted.slice();
+            [letters[i], letters[i + 1]] = [letters[i + 1], letters[i]];
+          }
+        }
+        return { view: { letters }, hit: wantHit, explain: wantHit ? undefined : `Richtig: ${sorted.join(' ')}` };
+      },
+    };
+  },
+  View({ view }) {
+    return (
+      <Center>
+        <Big size={view.letters.length > 4 ? 17 : 24} style={{ letterSpacing: '0.25em' }}>
+          {view.letters.join('')}
+        </Big>
       </Center>
     );
   },
@@ -101,7 +160,7 @@ function pairGame(id: string, name: string, list: WordPair[], rules: string): St
     id,
     name,
     category: 'words',
-    reading: true,
+    reading: 'hard',
     rules,
     create({ rng, difficulty }) {
       const pool = list.filter((p) => (difficulty === 3 ? p.level >= 2 : p.level <= difficulty));
@@ -113,7 +172,8 @@ function pairGame(id: string, name: string, list: WordPair[], rules: string): St
             const [a, b] = rng.chance(0.5) ? [p.a, p.b] : [p.b, p.a];
             return { view: { a, b }, hit: true };
           }
-          const q = rng.pick(all.filter((x) => x.topic !== p.topic));
+          // Wrong partner of the same word class (noun with noun, adjective with adjective …)
+          const q = rng.pick(all.filter((x) => x.topic !== p.topic && wordClass(x.a) === wordClass(p.a)));
           const a = rng.chance(0.5) ? p.a : p.b;
           const b = rng.chance(0.5) ? q.a : q.b;
           return { view: rng.chance(0.5) ? { a, b } : { a: b, b: a }, hit: false, explain: `${p.a} – ${p.b}` };
