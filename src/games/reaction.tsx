@@ -41,10 +41,10 @@ export const mash: MashGame = {
   id: 'mash',
   name: 'Schnelltippen',
   category: 'reaction',
-  rules: 'Tippt 10 Sekunden lang so schnell ihr könnt! Wer am häufigsten tippt, bekommt den Punkt.',
+  rules: 'Tippt 5 Sekunden lang so schnell ihr könnt! Wer am häufigsten tippt, bekommt den Punkt.',
   noDifficulty: true,
   long: true,
-  durationMs: 10000,
+  durationMs: 5000,
 };
 
 /* ---------- Kollision ---------- */
