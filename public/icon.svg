@@ -1,22 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="96" fill="#7a2e8c"/>
-  <!-- screen -->
-  <rect x="96" y="232" width="320" height="200" rx="28" fill="#f3e8f7"/>
-  <!-- tap ripples -->
-  <g fill="none" stroke="#b77fc6" stroke-width="9">
-    <ellipse cx="208" cy="312" rx="44" ry="16"/>
-    <ellipse cx="208" cy="316" rx="72" ry="28" opacity="0.5"/>
-    <ellipse cx="304" cy="312" rx="44" ry="16"/>
-    <ellipse cx="304" cy="316" rx="72" ry="28" opacity="0.5"/>
+  <!-- four player corners -->
+  <g fill="#9d4fb0">
+    <path d="M0 96A96 96 0 0 1 96 0H176A176 176 0 0 1 0 176Z"/>
+    <path d="M512 96A96 96 0 0 0 416 0H336A176 176 0 0 0 512 176Z"/>
+    <path d="M0 416A96 96 0 0 0 96 512H176A176 176 0 0 0 0 336Z"/>
+    <path d="M512 416A96 96 0 0 1 416 512H336A176 176 0 0 1 512 336Z"/>
   </g>
-  <!-- left finger -->
-  <g transform="rotate(-18 190 300)">
-    <rect x="158" y="96" width="64" height="210" rx="32" fill="#ffd7b8"/>
-    <rect x="170" y="246" width="40" height="44" rx="16" fill="#fff1e6"/>
-  </g>
-  <!-- right finger -->
-  <g transform="rotate(18 322 300)">
-    <rect x="290" y="96" width="64" height="210" rx="32" fill="#ffd7b8"/>
-    <rect x="302" y="246" width="40" height="44" rx="16" fill="#fff1e6"/>
-  </g>
+  <!-- buzzer: base, ring, dome -->
+  <circle cx="256" cy="268" r="164" fill="#4a1656"/>
+  <circle cx="256" cy="256" r="164" fill="#f3e8f7"/>
+  <circle cx="256" cy="268" r="124" fill="#a61f2b"/>
+  <circle cx="256" cy="256" r="124" fill="#e63946"/>
+  <ellipse cx="214" cy="196" rx="46" ry="26" fill="#ffffff" opacity="0.35" transform="rotate(-30 214 196)"/>
+  <!-- lightning bolt -->
+  <path d="M276 156 L196 276 H248 L232 360 L316 232 H264 Z" fill="#ffd23f" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
 </svg>
