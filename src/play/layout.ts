@@ -32,6 +32,50 @@ function contentSize(w: number, h: number, rot: number): { cw: number; ch: numbe
   return { cw: s, ch: s };
 }
 
+/** Width of the strip at the long right side that holds the pause button in the 3-player diagonal layout. */
+const PAUSE_STRIP = 72;
+
+/**
+ * 3 players, mode A: player 1 at the left long side, players 2 and 3 at the right corners with
+ * diagonal content. Two arrangements, the one with the larger content is used:
+ * - stacked (narrow screens such as phones): players 2 and 3 get bands over the full width, player 1
+ *   sits between them; the pause button moves to the right of player 1
+ * - halves (wider screens such as tablets): player 1 left half, players 2 and 3 share the right half
+ */
+function diagonal3(W: number, H: number): { rects: Rect[]; center: { x: number; y: number } } {
+  const g = GAP;
+  const halves: Rect[] = [
+    { x: 0, y: 0, w: W / 2 - g, h: H, rot: 90 },
+    { x: W / 2 + g, y: 0, w: W / 2 - g, h: H / 2 - g, rot: -135 },
+    { x: W / 2 + g, y: H / 2 + g, w: W / 2 - g, h: H / 2 - g, rot: -45 },
+  ];
+  // Band heights in the ratio of what each content box needs: diagonal √2·s, player 1 s
+  const k = Math.SQRT2;
+  const hd = ((H - 4 * g) / (2 * k + 1)) * k;
+  const stacked: Rect[] = [
+    { x: 0, y: hd + 2 * g, w: Math.max(0, W - PAUSE_STRIP), h: H - 2 * hd - 4 * g, rot: 90 },
+    { x: 0, y: 0, w: W, h: hd, rot: -135 },
+    { x: 0, y: H - hd, w: W, h: hd, rot: -45 },
+  ];
+  return minSide(stacked) > minSide(halves)
+    ? { rects: stacked, center: { x: W - PAUSE_STRIP / 2, y: H / 2 } }
+    : { rects: halves, center: { x: W / 2, y: H / 2 } };
+}
+
+/** Shorter side of the common content box. */
+function minSide(rects: Rect[]): number {
+  return Math.min(...rects.map((r) => {
+    const c = contentSize(r.w, r.h, r.rot);
+    return Math.min(c.cw, c.ch);
+  }));
+}
+
+/** Position of the center overlay (pause button) in the portrait frame. */
+function portraitCenter(W: number, H: number, players: PlayerCount, mode: LayoutMode): { x: number; y: number } {
+  if (players === 3 && mode === 'A') return diagonal3(W, H).center;
+  return { x: W / 2, y: H / 2 };
+}
+
 /**
  * Layout in a portrait frame (short side = width). The long sides are left
  * and right. Player 1 is listed first.
@@ -49,7 +93,7 @@ function portrait(W: number, H: number, players: PlayerCount, mode: LayoutMode):
     if (mode === 'B') {
       return [left, { x: W / 2 + g, y: 0, w: W / 2 - g, h: H / 2 - g, rot: -90 }, { x: W / 2 + g, y: H / 2 + g, w: W / 2 - g, h: H / 2 - g, rot: -90 }];
     }
-    return [left, { x: W / 2 + g, y: 0, w: W / 2 - g, h: H / 2 - g, rot: -135 }, { x: W / 2 + g, y: H / 2 + g, w: W / 2 - g, h: H / 2 - g, rot: -45 }];
+    return diagonal3(W, H).rects;
   }
   if (mode === 'B') {
     // Every player at a corner, content rotated by 45°
@@ -98,4 +142,13 @@ export function computeLayout(W: number, H: number, players: PlayerCount, mode: 
   const cw = Math.min(...sizes.map((x) => x.cw));
   const ch = Math.min(...sizes.map((x) => x.ch));
   return rects.map((r) => ({ ...r, cw, ch }));
+}
+
+/** Screen position of the center overlay (pause button); not always the middle of the screen. */
+export function boardCenter(W: number, H: number, players: PlayerCount, mode: LayoutMode, pc: boolean): { x: number; y: number } {
+  if (pc) return { x: W / 2, y: H / 2 };
+  if (H >= W) return portraitCenter(W, H, players, mode);
+  // Same mapping as the rects: canonical (x, y) in a frame of width H -> screen (y, H - x)
+  const c = portraitCenter(H, W, players, mode);
+  return { x: c.y, y: H - c.x };
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { GAME_BY_ID, GAMES, isReading } from '../games/registry';
 import type { GameCtx, GameDef } from '../games/types';
 import { feedbackBeep, stopAllSounds, unlockAudio } from '../lib/audio';
@@ -10,7 +10,7 @@ import TimeLine from '../components/TimeLine';
 import Board, { useViewport, type Flash } from './Board';
 import { GameClock } from './clock';
 import { afterRound, NEW_SWITCH_STATE, nextRun, places, winner, type RoundOutcome, type SwitchState } from './engine';
-import { computeLayout } from './layout';
+import { boardCenter, computeLayout } from './layout';
 import { ChoiceRunner, MashRunner, StreamRunner, TimingRunner, type RunnerApi, type RunnerProps } from './runners';
 import { clearSession, saveSession, type SavedSession } from './session';
 
@@ -89,6 +89,7 @@ export default function Play({
 
   const { W, H } = useViewport();
   const faces = useMemo(() => computeLayout(W, H, players, mode, pc), [W, H, players, mode, pc]);
+  const center = useMemo(() => boardCenter(W, H, players, mode, pc), [W, H, players, mode, pc]);
 
   const save = useCallback(
     (gid: string | null, sc: number[]) => {
@@ -459,7 +460,12 @@ export default function Play({
   }
 
   return (
-    <div className="play" onContextMenu={(e) => e.preventDefault()}>
+    <div
+      className="play"
+      // The pause button may sit off the middle (3 players, diagonal); dialogs (layout choice, end) stay centered
+      style={phase === 'intro' || phase === 'play' ? ({ '--center-x': `${center.x}px`, '--center-y': `${center.y}px` } as CSSProperties) : undefined}
+      onContextMenu={(e) => e.preventDefault()}
+    >
       {content}
       {pause && game && (
         <PauseMenu
@@ -609,7 +615,7 @@ export function LayoutIcon({ players, mode }: { players: PlayerCount; mode: Layo
   const rects: [number, number, number, number][] =
     players === 3
       ? mode === 'A'
-        ? [[1, 1, 9, 26], [12, 1, 9, 12.5], [12, 14.5, 9, 12.5]]
+        ? [[1, 1, 20, 9.5], [1, 11.5, 15, 5], [1, 17.5, 20, 9.5]]
         : [[1, 1, 9, 26], [12, 1, 9, 12.5], [12, 14.5, 9, 12.5]]
       : mode === 'A'
         ? [[1, 1, 20, 6], [1, 8, 9.5, 12], [11.5, 8, 9.5, 12], [1, 21, 20, 6]]

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '../lib/rng';
 import { afterRound, NEW_SWITCH_STATE, nextRun, places, scoreMash, scoreTiming, wantHit, winner } from './engine';
 import { GameClock } from './clock';
-import { computeLayout } from './layout';
+import { boardCenter, computeLayout } from './layout';
 
 describe('winner', () => {
   it('needs the target and a single leader', () => {
@@ -159,6 +159,23 @@ describe('computeLayout', () => {
       }
     }
   }
+
+  it('3 players diagonal: larger content, pause button outside every face', () => {
+    for (const [W, H, min] of [
+      [412, 915, 220],
+      [915, 412, 220],
+      [768, 1024, 255],
+    ]) {
+      const faces = computeLayout(W, H, 3, 'A', false);
+      expect(faces[0].cw).toBeGreaterThan(min);
+      if (W === 768) continue; // tablet: halves layout, pause button stays in the middle
+      const c = boardCenter(W, H, 3, 'A', false);
+      for (const f of faces) {
+        const inside = c.x > f.x - 30 && c.x < f.x + f.w + 30 && c.y > f.y - 30 && c.y < f.y + f.h + 30;
+        expect(inside).toBe(false);
+      }
+    }
+  });
 
   it('2 players in portrait: top half is rotated', () => {
     const [p1, p2] = computeLayout(400, 800, 2, 'A', false);

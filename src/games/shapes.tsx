@@ -553,7 +553,7 @@ export const plusMinus: StreamGame<PlusMinusView> = {
     if (solved) for (const [a, b] of swaps.slice(0, step)) [cells[a], cells[b]] = [cells[b], cells[a]];
     return (
       <div className="g-fill">
-        <div className="g-pm" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)`, fontSize: `${Math.min(size.w / cols, size.h / rows) * 0.8}px` }}>
+        <div className="g-pm" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)`, fontSize: `min(${80 / cols}cqw, ${80 / rows}cqh)` }}>
           {cells.map((p, i) =>
             p ? (
               <span key={i} className="pm-plus">+</span>
