@@ -609,6 +609,10 @@ button.small {
   background: var(--accent-soft);
   color: var(--accent);
 }
+.g-task.plain {
+  background: var(--surface-2);
+  color: var(--fg);
+}
 .g-row {
   display: flex;
   gap: 2cqmin;

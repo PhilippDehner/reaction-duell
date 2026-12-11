@@ -20,9 +20,9 @@ export function Big({ children, size = 14, color, style }: { children: ReactNode
   );
 }
 
-/** Header text for the task of a game (e.g. "3× H"). */
-export function Task({ children }: { children: ReactNode }) {
-  return <div className="g-task">{children}</div>;
+/** Header text for the task of a game (e.g. "3× H"). Plain: in the text colour instead of the accent colour. */
+export function Task({ children, plain }: { children: ReactNode; plain?: boolean }) {
+  return <div className={plain ? 'g-task plain' : 'g-task'}>{children}</div>;
 }
 
 /* ---------- Analog clock with numbers ---------- */

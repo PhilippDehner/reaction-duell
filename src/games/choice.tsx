@@ -44,7 +44,8 @@ export const colorChoice: ChoiceGame<{ word: string; ink: string; bg: string; ta
   View({ view }) {
     return (
       <Center gap={2}>
-        <Task>{view.task}?</Task>
+        {/* not in the accent colour: it could be mistaken for one of the colours */}
+        <Task plain>{view.task}?</Task>
         <div className="g-swatch" style={{ background: view.bg }}>
           <Big size={13} color={view.ink} style={{ fontWeight: 900 }}>
             {view.word}
