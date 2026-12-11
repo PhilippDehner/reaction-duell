@@ -16,6 +16,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'App teilen direkt von der Startseite.',
       'Hinweis, wie sich der Spielereaktor als App installieren lässt (nur im Browser, nicht in der installierten App).',
       'Die Lösungsmeldung verdeckt das Spielfeld nicht mehr.',
+      '3 Spieler, diagonale Ansicht: auf dem Handy deutlich größere Spielfelder, der Pause-Button sitzt dafür am Rand.',
       'Release Notes sind scrollbar, der Schließen-Button bleibt immer sichtbar.',
     ],
   },
