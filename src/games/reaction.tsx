@@ -53,6 +53,8 @@ interface CollisionView {
   eventAt: number;
   speed: number;
   zone: number;
+  /** Ball radius (fraction of the width) */
+  radius: number;
 }
 
 export const collision: TimingGame<CollisionView> = {
@@ -69,7 +71,7 @@ export const collision: TimingGame<CollisionView> = {
     return {
       next() {
         const eventAt = Math.round((0.47 / speed) * 1000 + rng.int(0, 1200));
-        return { view: { eventAt, speed, zone }, eventAt, scoring: 'before', tailMs: 1000 };
+        return { view: { eventAt, speed, zone, radius: [0, 0.07, 0.06, 0.045][difficulty] }, eventAt, scoring: 'before', tailMs: 1000 };
       },
     };
   },
@@ -79,7 +81,7 @@ export const collision: TimingGame<CollisionView> = {
     const gap = Math.max(0, view.speed * dt);
     const W = size.w;
     const H = Math.max(40, size.h * 0.4);
-    const r = Math.min(0.045 * W, H * 0.3);
+    const r = Math.min(view.radius * W, H * 0.4);
     const xl = W / 2 - r - gap * W;
     const xr = W / 2 + r + gap * W;
     const hit = t >= view.eventAt;
