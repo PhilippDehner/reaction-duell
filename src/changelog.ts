@@ -10,6 +10,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2.0',
+    date: '2026-12-11',
+    changes: [
+      'App teilen direkt von der Startseite.',
+      'Hinweis, wie sich der Spielereaktor als App installieren lässt (nur im Browser, nicht in der installierten App).',
+      'Die Lösungsmeldung verdeckt das Spielfeld nicht mehr.',
+      'Release Notes sind scrollbar, der Schließen-Button bleibt immer sichtbar.',
+    ],
+  },
+  {
     version: '1.1.0',
     date: '2026-12-11',
     changes: [

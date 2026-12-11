@@ -23,6 +23,7 @@ export function ChangelogDialog({ entries, title, onClose }: { entries: Changelo
     >
       <div className="dialog stack changelog">
         <h2 id="changelog-title">{title}</h2>
+        <div className="changelog-list">
         {entries.map((e) => (
           <section key={e.version}>
             <h3>
@@ -35,6 +36,7 @@ export function ChangelogDialog({ entries, title, onClose }: { entries: Changelo
             </ul>
           </section>
         ))}
+        </div>
         <button ref={closeRef} className="primary" onClick={onClose}>
           Schließen
         </button>

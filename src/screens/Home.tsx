@@ -4,6 +4,7 @@ import { isPC } from '../lib/device';
 import { setSettings, useSettings, type PlayerCount } from '../lib/settings';
 import { clearSession, loadSession, type SavedSession } from '../play/session';
 import AppLogo from '../components/AppLogo';
+import AppActions from '../components/AppActions';
 
 export default function Home({
   onStart,
@@ -54,6 +55,8 @@ export default function Home({
         <button onClick={onGames}>Spiele</button>
         <button onClick={onSettings}>Einstellungen</button>
       </nav>
+
+      <AppActions />
 
       {saved && (
         <div className="overlay" role="dialog" aria-modal="true">

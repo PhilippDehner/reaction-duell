@@ -170,6 +170,55 @@ button.small {
 .home-nav button {
   padding: 0.9em;
 }
+@media (max-height: 700px) {
+  .home {
+    gap: 1.2rem;
+    padding-top: max(1.2rem, env(safe-area-inset-top));
+  }
+}
+.home-actions {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+.home-actions .link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  color: var(--muted);
+}
+.install-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.4rem 0.5rem 0.8rem;
+  line-height: 1.3;
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  margin: 0;
+}
+.install-hint-text {
+  flex: 1;
+}
+.howto {
+  margin: 0;
+  padding-left: 1.3rem;
+}
+.howto li + li {
+  margin-top: 0.4rem;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: var(--fg);
+  color: var(--bg);
+  padding: 0.5em 1em;
+  border-radius: 999px;
+  z-index: 200;
+}
 
 .segmented {
   display: inline-flex;
@@ -317,6 +366,22 @@ button.small {
 }
 .dialog p {
   margin: 0;
+}
+.dialog.changelog {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 90dvh;
+}
+.changelog-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.changelog > h2,
+.changelog > button {
+  flex: none;
 }
 .changelog h3 {
   margin: 0.5rem 0 0.25rem;
@@ -479,11 +544,12 @@ button.small {
   }
 }
 
+/* In the face's flex column below the body (not on top of it): the game content shrinks
+   instead of being covered */
 .solution {
-  position: absolute;
-  left: 6%;
-  right: 6%;
-  bottom: 14px;
+  position: relative;
+  flex: none;
+  margin: 0.3em 6% 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
