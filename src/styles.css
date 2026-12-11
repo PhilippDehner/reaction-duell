@@ -821,7 +821,7 @@ button.small {
   grid-auto-rows: 1fr;
 }
 .option {
-  font-size: max(14px, 6cqmin);
+  font-size: max(10px, 6cqmin);
   font-weight: 700;
   border-radius: 12px;
   border-width: 2px;
