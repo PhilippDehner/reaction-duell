@@ -99,6 +99,8 @@ export interface TimingRound<V> {
   /** Round ends this long after the event */
   tailMs: number;
   explain?: string;
+  /** What the game showed at a tap (e.g. the clock time), added to the result */
+  describeTap?: (t: number) => string;
 }
 
 export interface TimingInstance<V> {

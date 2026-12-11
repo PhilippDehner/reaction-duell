@@ -328,7 +328,8 @@ export const TimingRunner = forwardRef<RunnerApi, RunnerProps & { game: TimingGa
     if (st.stopped || p.clock.paused) return;
     if (!st.round) return start();
     const now = p.clock.now();
-    if (st.phase === 'run' && now - st.start >= st.round.eventAt + st.round.tailMs) {
+    // Round ends after the event, or as soon as everyone has tapped
+    if (st.phase === 'run' && (now - st.start >= st.round.eventAt + st.round.tailMs || st.taps.every((x) => x !== null))) {
       st.deltas = scoreTiming(st.taps, st.round.eventAt, st.round.scoring);
       st.deltas.forEach((d, i) => d !== 0 && p.award(i, d));
       st.phase = 'solution';
@@ -365,7 +366,8 @@ export const TimingRunner = forwardRef<RunnerApi, RunnerProps & { game: TimingGa
         let solution: ReactNode;
         if (solved && round) {
           const d = st.deltas[i];
-          const text = tapT === null ? 'Nicht getippt' : formatOffset(tapT - round.eventAt);
+          const text =
+            tapT === null ? 'Nicht getippt' : round.describeTap ? `${round.describeTap(tapT)} · ${formatOffset(tapT - round.eventAt)}` : formatOffset(tapT - round.eventAt);
           solution = <Solution kind={d > 0 ? 'ok' : d < 0 ? 'err' : 'info'} text={text} />;
         }
         return p.chrome(

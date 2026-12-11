@@ -6,8 +6,8 @@ import { ICONS } from '../data/icons.gen';
 import { OBJECTS } from '../data/objects';
 import { ANIMALS } from '../data/animals';
 import { SYMBOL_GROUPS, SYMBOLS_MORE } from '../data/symbols';
-import { COUNTRIES, SIMILAR_FLAGS } from '../data/countries';
-import { LETTER_WORDS, OPPOSITES, SYNONYMS } from '../data/words';
+import { COUNTRIES, CONTINENT, SIMILAR_FLAGS } from '../data/countries';
+import { LETTER_WORDS, OPPOSITES, SYNONYMS, wordClass } from '../data/words';
 import { MORSE } from '../lib/audio';
 import { GAMES } from './registry';
 import type { ChoiceGame, GameCtx, StreamGame, TimingGame } from './types';
@@ -197,6 +197,25 @@ describe('content checks', () => {
 });
 
 describe('data', () => {
+  it('word pairs: both words of the same class, wrong pairs too', () => {
+    for (const p of [...OPPOSITES, ...SYNONYMS]) expect(wordClass(p.a), `${p.a} – ${p.b}`).toBe(wordClass(p.b));
+    for (const id of ['opposite', 'synonym']) {
+      const g = GAMES.find((x) => x.id === id) as StreamGame;
+      for (const d of LEVELS) {
+        const inst = g.create(ctx(3, d));
+        for (let i = 0; i < 200; i++) {
+          const v = inst.next(false).view as { a: string; b: string };
+          expect(wordClass(v.a), `${v.a} – ${v.b}`).toBe(wordClass(v.b));
+        }
+      }
+    }
+  });
+
+  it('every country has a continent', () => {
+    for (const c of COUNTRIES) expect(CONTINENT[c.code], c.code).toBeDefined();
+    expect(Object.keys(CONTINENT)).toHaveLength(COUNTRIES.length);
+  });
+
   it('every icon used by data exists', () => {
     const names = [...OBJECTS.map((o) => o.icon), ...ANIMALS.map((a) => a.icon), ...SYMBOLS_MORE, ...SYMBOL_GROUPS.flat()];
     for (const n of names) expect(ICONS[n], n).toBeDefined();

@@ -650,7 +650,8 @@ button.small {
   max-height: 55cqh;
   color: var(--fg);
 }
-.clock {
+.clock,
+.compass {
   color: var(--fg);
 }
 .g-swatch {
