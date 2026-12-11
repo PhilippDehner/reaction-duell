@@ -113,8 +113,9 @@ export const countdown: TimingGame<CountdownView> = {
   create({ rng, difficulty }) {
     return {
       next() {
-        const hideSecs = difficulty === 1 ? rng.int(18, 24) / 10 : difficulty === 2 ? rng.int(30, 50) / 10 : rng.int(50, 80) / 10;
-        const from = Math.ceil(hideSecs) + rng.int(2, 4);
+        // Whole seconds: the display disappears exactly when the number changes
+        const hideSecs = difficulty === 1 ? rng.int(2, 3) : difficulty === 2 ? rng.int(3, 5) : rng.int(5, 8);
+        const from = hideSecs + rng.int(2, 4);
         const eventAt = from * 1000;
         return { view: { from, hideAt: eventAt - hideSecs * 1000 }, eventAt, scoring: 'before', tailMs: 1000 };
       },
