@@ -355,7 +355,8 @@ export const TimingRunner = forwardRef<RunnerApi, RunnerProps & { game: TimingGa
   const round = st.round;
   const View = p.game.View;
   const solved = st.phase === 'solution';
-  const t = solved && round ? round.eventAt + round.tailMs : Math.max(0, p.clock.now() - st.start);
+  // Negative before the round starts (short lead-in); views handle that themselves
+  const t = solved && round ? round.eventAt + round.tailMs : p.clock.now() - st.start;
   return (
     <Board
       faces={p.faces}

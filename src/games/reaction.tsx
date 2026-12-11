@@ -73,7 +73,8 @@ export const collision: TimingGame<CollisionView> = {
       },
     };
   },
-  View({ view, t, size, solved }) {
+  View({ view, t: rawT, size, solved }) {
+    const t = Math.max(0, rawT);
     const dt = (view.eventAt - t) / 1000;
     const gap = Math.max(0, view.speed * dt);
     const W = size.w;
@@ -122,6 +123,8 @@ export const countdown: TimingGame<CountdownView> = {
     };
   },
   View({ view, t, solved }) {
+    // Lead-in before the start: no number yet, so the first second is a real second
+    if (t < 0) return null;
     const remaining = Math.max(0, Math.ceil((view.from * 1000 - t) / 1000));
     const visible = t < view.hideAt || solved;
     return (
