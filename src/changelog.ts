@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Die Lösungsmeldung verdeckt das Spielfeld nicht mehr.',
       '3 Spieler, diagonale Ansicht: auf dem Handy deutlich größere Spielfelder, der Pause-Button sitzt dafür am Rand.',
       'Release Notes sind scrollbar, der Schließen-Button bleibt immer sichtbar.',
+      'Die Zurück-Taste des Handys führt zurück zur Startseite (bzw. vom Testmodus zu den Einstellungen) und öffnet im Spiel das Pause-Menü, statt die App zu verlassen.',
     ],
   },
   {

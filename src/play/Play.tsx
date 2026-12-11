@@ -11,6 +11,7 @@ import Board, { useViewport, type Flash } from './Board';
 import { GameClock } from './clock';
 import { afterRound, NEW_SWITCH_STATE, nextRun, places, winner, type RoundOutcome, type SwitchState } from './engine';
 import { boardCenter, computeLayout } from './layout';
+import { APP_BACK_EVENT } from '../lib/backNav';
 import { ChoiceRunner, MashRunner, StreamRunner, TimingRunner, type RunnerApi, type RunnerProps } from './runners';
 import { clearSession, saveSession, type SavedSession } from './session';
 
@@ -144,6 +145,16 @@ export default function Play({
     stopVibration();
     setPause('menu');
   }, [clock, phase]);
+
+  // System back button: pause menu while playing, leave the game on the layout choice and end screen
+  useEffect(() => {
+    const onBack = () => {
+      if (phase === 'end' || phase === 'layout') onExit();
+      else doPause();
+    };
+    window.addEventListener(APP_BACK_EVENT, onBack);
+    return () => window.removeEventListener(APP_BACK_EVENT, onBack);
+  }, [phase, doPause, onExit]);
 
   const doResume = () => {
     clock.resume();
