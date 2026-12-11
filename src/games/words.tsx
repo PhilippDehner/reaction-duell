@@ -101,7 +101,7 @@ function pairGame(id: string, name: string, list: WordPair[], rules: string): St
     id,
     name,
     category: 'words',
-    reading: true,
+    reading: 'hard',
     rules,
     create({ rng, difficulty }) {
       const pool = list.filter((p) => (difficulty === 3 ? p.level >= 2 : p.level <= difficulty));
