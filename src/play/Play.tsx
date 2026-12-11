@@ -474,7 +474,7 @@ export default function Play({
   return (
     <div
       className="play"
-      // The pause button may sit off the middle (3 players, diagonal); dialogs (layout choice, end) stay centered
+      // The pause button may sit off the middle (3 players); dialogs (layout choice, end) stay centered
       style={phase === 'intro' || phase === 'play' ? ({ '--center-x': `${center.x}px`, '--center-y': `${center.y}px` } as CSSProperties) : undefined}
       onContextMenu={(e) => e.preventDefault()}
     >
