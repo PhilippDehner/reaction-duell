@@ -253,7 +253,7 @@ export const order: StreamGame<{ digits: number[] }> = {
   category: 'math',
   rules: 'Ziffern stehen nebeneinander. Tippt, wenn sie aufsteigend sortiert sind (die kleinste links).',
   create({ rng, difficulty }) {
-    const n = difficulty + 1;
+    const n = [0, 3, 4, 6][difficulty];
     return {
       next(wantHit) {
         const set = rng.sample([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], n);
@@ -276,7 +276,7 @@ export const order: StreamGame<{ digits: number[] }> = {
   View({ view }) {
     return (
       <Center>
-        <Big size={26} style={{ letterSpacing: '0.25em' }}>
+        <Big size={view.digits.length > 4 ? 19 : 26} style={{ letterSpacing: '0.25em' }}>
           {view.digits.join('')}
         </Big>
       </Center>
