@@ -21,8 +21,10 @@ export interface NoteTask {
   name: string;
 }
 
-/** Steps of the lowest and highest note per clef (with up to 2 ledger lines). */
+/** Steps of the lowest and highest note per clef (up to 1 ledger line). */
 const RANGE: Record<Clef, [number, number]> = { treble: [4 * 7 + 0, 5 * 7 + 5], bass: [2 * 7 + 2, 3 * 7 + 4] };
+/** Single notes on "schwer": up to 3 ledger lines */
+const RANGE_HARD: Record<Clef, [number, number]> = { treble: [3 * 7 + 3, 6 * 7 + 2], bass: [1 * 7 + 5, 4 * 7 + 4] };
 
 /** Single notes avoid Eis, His, Fes, Ces. */
 function plainAcc(rng: Rng, letter: number): number {
@@ -42,7 +44,7 @@ export function noteTask(rng: Rng, d: Difficulty): NoteTask {
     const notes = triad(base, minor) ?? [base];
     return { clef, notes, name: chordName(root, minor) };
   }
-  const [lo, hi] = RANGE[clef];
+  const [lo, hi] = (d === 3 ? RANGE_HARD : RANGE)[clef];
   const s = rng.int(lo, hi);
   const n = fromStep(s);
   n.acc = d === 1 ? 0 : plainAcc(rng, n.letter) * (rng.chance(0.5) ? 1 : 0);
