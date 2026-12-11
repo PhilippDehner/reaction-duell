@@ -112,13 +112,20 @@ export const symbols: StreamGame<SymbolsView> = {
       },
     };
   },
-  View({ view }) {
+  View({ view, solved }) {
     const size = view.symbols.length <= 2 ? 34 : view.symbols.length === 3 ? 27 : 21;
+    // Solution: mark the two equal symbols, dim the others
+    const dup = view.symbols.find((x, i) => view.symbols.indexOf(x) !== i);
     return (
       <Center gap={3} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {view.symbols.map((s, i) => (
-          <Icon key={i} name={s} size={`${size}cqmin`} color={view.color} />
-        ))}
+        {view.symbols.map((s, i) => {
+          const mark = solved && dup !== undefined;
+          return (
+            <span key={i} className={mark && s === dup ? 'sym-match' : undefined} style={{ display: 'inline-flex', opacity: mark && s !== dup ? 0.3 : 1 }}>
+              <Icon name={s} size={`${size}cqmin`} color={view.color} />
+            </span>
+          );
+        })}
       </Center>
     );
   },
