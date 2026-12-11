@@ -10,7 +10,7 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: '1.2.0',
+    version: '1.3.0',
     date: '2026-12-11',
     changes: [
       'App teilen direkt von der Startseite.',
@@ -18,6 +18,22 @@ export const CHANGELOG: ChangelogEntry[] = [
       'Die Lösungsmeldung verdeckt das Spielfeld nicht mehr.',
       '3 Spieler, diagonale Ansicht: auf dem Handy deutlich größere Spielfelder, der Pause-Button sitzt dafür am Rand.',
       'Release Notes sind scrollbar, der Schließen-Button bleibt immer sichtbar.',
+    ],
+  },
+  {
+    version: '1.2.0',
+    date: '2026-12-11',
+    changes: [
+      'Neue Spiele: Alphabet (Buchstaben in ABC-Reihenfolge), Doppelt (wechselnde Symbole, eins taucht doppelt auf) und Vier in einer Reihe.',
+      'Das Tippspiel „Farbe“ entfällt, „Farbe (Auswahl)“ bleibt.',
+      'Tierlaute sind jetzt echte Aufnahmen.',
+      'Noten im klassischen Notensatz; die Vorzeichen der Tonart überdecken den Notenschlüssel nicht mehr.',
+      'Alle Spieler haben gleich große Ansichten, auch bei 3 Spielern.',
+      'Himmelsrichtung mit echtem Kompass; neues App-Icon.',
+      'Countdown, Kollision, Uhrzeiger: Die Runde endet, sobald alle getippt haben, und die Lösung zeigt jedem den Moment seines Tipps.',
+      'Signal: grauer Bildschirm, andere Farben wechseln zurück auf Grau, ein grüner Kreis zeigt die richtige Farbe.',
+      'Lösungen zeigen mehr: gleiche Symbole markiert, Plus/Minus sortiert, im Labyrinth der erreichbare Bereich.',
+      'Viele Spiele angepasst, z. B. Schnell tippen nur noch 5 Sekunden, mehr Zeit bei Labyrinth und Zählen, leichtere Länder-Vergleiche und römische Zahlen.',
     ],
   },
   {
