@@ -10,6 +10,11 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4.0',
+    date: '2026-12-11',
+    changes: ['Bei 3 und 4 Spielern lässt sich die Aufteilung (A/B) jetzt auch im Pause-Menü ändern.'],
+  },
+  {
     version: '1.3.0',
     date: '2026-12-11',
     changes: [

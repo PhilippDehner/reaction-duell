@@ -476,6 +476,16 @@ button.small {
   border-radius: 16px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
 }
+.layout-switch {
+  display: flex;
+  justify-content: center;
+}
+.layout-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+}
 .layout-choice button {
   display: inline-flex;
   align-items: center;
