@@ -269,7 +269,8 @@ function morseGame(id: string, name: string, mode: 'sound' | 'vibration'): Strea
         : 'Ein Morsecode steht da (Punkte und Striche). Dann vibriert das Gerät ein Morsezeichen. Tippt, wenn es zum angezeigten Code passt.',
     create({ rng, difficulty, intervalMs }) {
       const letters = morseLetters(difficulty);
-      const unit = mode === 'vibration' ? [0, 140, 110, 85][difficulty] : [0, 120, 95, 70][difficulty];
+      // Dot length in ms per difficulty (sound: about 10, 15 and 24 words per minute)
+      const unit = mode === 'vibration' ? [0, 140, 100, 65][difficulty] : [0, 120, 80, 50][difficulty];
       return {
         next(wantHit) {
           const letter = pickFresh(id, rng, letters, (l) => l);
