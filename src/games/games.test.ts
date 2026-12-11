@@ -87,17 +87,26 @@ describe('every timing game', () => {
 });
 
 describe('content checks', () => {
-  it('color: hit exactly when word and ink match', () => {
+  it('color: hit exactly when the pair of the mode matches', () => {
     const g = GAMES.find((x) => x.id === 'color') as StreamGame;
+    const modes = new Set<string>();
     for (const d of LEVELS) {
       const inst = g.create(ctx(9, d));
-      for (let i = 0; i < 200; i++) {
+      for (let i = 0; i < 300; i++) {
         const it = inst.next(i % 2 === 0);
-        const word = COLORS.find((c) => c.name === it.view.word)!;
-        expect(it.hit).toBe(word.hex === it.view.ink);
-        if (it.view.bg) expect(it.view.bg).not.toBe(it.view.ink);
+        const v = it.view as { mode: string; word: string; ink: string; bg: string };
+        modes.add(v.mode);
+        const word = COLORS.find((c) => c.name === v.word)!.hex;
+        const [a, b] = v.mode === 'word-ink' ? [word, v.ink] : v.mode === 'word-bg' ? [word, v.bg] : [v.ink, v.bg];
+        expect(it.hit).toBe(a === b);
+        // on a hit the third attribute differs
+        const c = v.mode === 'word-ink' ? v.bg : v.mode === 'word-bg' ? v.ink : word;
+        if (it.hit) expect(c).not.toBe(a);
+        // lures (third attribute matching) only on hard
+        if (d < 3) expect(new Set([word, v.ink, v.bg]).size).toBe(it.hit ? 2 : 3);
       }
     }
+    expect(modes.size).toBe(3);
   });
 
   it('math statements are true exactly when marked so', () => {
