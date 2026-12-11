@@ -10,25 +10,30 @@ const GREEN = '#22c55e';
 const DECOYS_2 = ['#ef4444', '#3b82f6', '#eab308', '#f97316', '#a855f7'];
 const DECOYS_3 = [...DECOYS_2, '#9acd32', '#14b8a6', '#84cc16', '#0d9488'];
 
-export const signal: StreamGame<{ color: string | null }> = {
+export const signal: StreamGame<{ color: string | null; colorMs: number }> = {
   kind: 'stream',
   id: 'signal',
   name: 'Signal',
   category: 'reaction',
-  rules: 'Tippt, sobald der Bildschirm grün wird – nicht vorher!',
+  rules: 'Der Bildschirm ist grau. Tippt, sobald er grün wird (wie der kleine Kreis oben) – nicht vorher! Andere Farben zählen nicht.',
   create({ rng, difficulty, intervalMs }) {
     return {
       next(wantHit) {
-        if (wantHit) return { view: { color: GREEN }, hit: true, durationMs: intervalMs, line: false, explain: 'Grün!' };
-        const color = difficulty === 1 || rng.chance(0.35) ? null : rng.pick(difficulty === 2 ? DECOYS_2 : DECOYS_3);
-        return { view: { color }, hit: false, durationMs: rng.int(700, 2200), line: false };
+        if (wantHit) return { view: { color: GREEN, colorMs: Infinity }, hit: true, durationMs: intervalMs, line: false, explain: 'Grün!' };
+        // Grey, or (from medium) a short flash of another colour that turns back to grey
+        if (difficulty === 1 || rng.chance(0.35)) return { view: { color: null, colorMs: 0 }, hit: false, durationMs: rng.int(700, 2200), line: false };
+        const colorMs = rng.int(450, 900);
+        const color = rng.pick(difficulty === 2 ? DECOYS_2 : DECOYS_3);
+        return { view: { color, colorMs }, hit: false, durationMs: colorMs + rng.int(600, 1600), line: false };
       },
     };
   },
-  View({ view }) {
+  View({ view, t }) {
+    const color = view.color && t < view.colorMs ? view.color : 'var(--zone)';
     return (
-      <div className="g-fill" style={{ background: view.color ?? 'transparent' }}>
-        {!view.color && <Big size={10} style={{ opacity: 0.35 }}>…</Big>}
+      <div className="g-fill" style={{ background: color }}>
+        {/* Reference: this is the green to tap on */}
+        <div className="signal-ref" style={{ background: GREEN }} />
       </div>
     );
   },
