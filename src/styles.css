@@ -676,6 +676,15 @@ button.small {
   height: 16cqmin;
   transform: translateX(-50%);
 }
+.sym-pop {
+  animation: sym-pop 0.25s ease-out;
+}
+@keyframes sym-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0.2;
+  }
+}
 .sym-match {
   border-radius: 18%;
   outline: 1cqmin solid #f59e0b;

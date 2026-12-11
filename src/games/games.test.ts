@@ -21,10 +21,10 @@ const LEVELS: Difficulty[] = [1, 2, 3];
 const ctx = (seed: number, difficulty: Difficulty): GameCtx => ({ rng: createRng(seed), difficulty, intervalMs: 3000 });
 
 describe('registry', () => {
-  it('has unique ids and 40 games (35 tap, 5 choice)', () => {
+  it('has unique ids and 41 games (36 tap, 5 choice)', () => {
     expect(new Set(GAMES.map((g) => g.id)).size).toBe(GAMES.length);
     expect(GAMES.filter((g) => g.kind === 'choice')).toHaveLength(5);
-    expect(GAMES).toHaveLength(40);
+    expect(GAMES).toHaveLength(41);
   });
 });
 
@@ -181,6 +181,28 @@ describe('content checks', () => {
           const [a, b] = comparePair(rng, COUNTRIES.filter((c) => c.level <= d), key, d);
           expect(Math.max(a[key], b[key]) / Math.min(a[key], b[key])).toBeGreaterThanOrEqual(MIN_RATIO[d]);
         }
+  });
+});
+
+describe('double', () => {
+  it('hit exactly when a symbol is shown twice; only one slot changes per step', () => {
+    const g = GAMES.find((x) => x.id === 'double') as StreamGame;
+    for (const d of LEVELS) {
+      const inst = g.create(ctx(17, d));
+      let prev: string[] | null = null;
+      for (let i = 0; i < 300; i++) {
+        const want = i % 4 === 3;
+        const v = inst.next(want).view as { slots: string[] };
+        expect(v.slots).toHaveLength([0, 4, 6, 8][d]);
+        expect(new Set(v.slots).size < v.slots.length).toBe(want);
+        if (prev) expect(v.slots.filter((s, k) => s !== prev![k]).length).toBeLessThanOrEqual(1);
+        prev = v.slots;
+        if (want) {
+          inst.reset?.();
+          prev = null;
+        }
+      }
+    }
   });
 });
 

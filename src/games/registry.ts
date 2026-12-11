@@ -1,7 +1,7 @@
 import type { Difficulty } from '../lib/settings';
 import type { CategoryId, GameDef } from './types';
 import { collision, countdown, mash, signal, vibration } from './reaction';
-import { bands, dice, maze, outlier, plusMinus, symbols } from './shapes';
+import { bands, dice, double, maze, outlier, plusMinus, symbols } from './shapes';
 import { bigger, count, digitSumGame, mathStatements, order, roman } from './math';
 import { alphabet, letters, opposite, synonym, wordImage } from './words';
 import { area, capital, compass, flag, population } from './geo';
@@ -12,7 +12,7 @@ import { calcChoice, capitalChoice, colorChoice, countChoice, noteChoice } from 
 /** All games, sorted by category (order within a category as in the settings list). */
 export const GAMES: GameDef[] = [
   signal, mash, collision, countdown, vibration,
-  symbols, outlier, bands, maze, plusMinus, dice,
+  symbols, double, outlier, bands, maze, plusMinus, dice,
   mathStatements, count, bigger, digitSumGame, order, roman,
   wordImage, letters, alphabet, opposite, synonym,
   flag, capital, population, area, compass,

@@ -80,6 +80,75 @@ export const symbols: StreamGame<SymbolsView> = {
   },
 };
 
+/* ---------- Double (symbols change one after another) ---------- */
+
+interface DoubleView {
+  slots: string[];
+  /** Slot that changed last */
+  changed: number;
+  color: string;
+}
+
+export const double: StreamGame<DoubleView> = {
+  kind: 'stream',
+  id: 'double',
+  name: 'Doppelt',
+  category: 'shapes',
+  rules: 'Mehrere verschiedene Symbole, die der Reihe nach wechseln. Tippt, sobald ein Symbol zweimal zu sehen ist.',
+  create({ rng, difficulty }) {
+    const n = [0, 4, 6, 8][difficulty];
+    let pool: string[] = [];
+    let slots: string[] = [];
+    let pos = 0;
+    let color = '';
+    // Start: all different
+    const reset = () => {
+      pool = bandPool(rng, difficulty);
+      slots = rng.sample(pool, n);
+      pos = rng.int(0, n - 1);
+      color = rng.pick(SYMBOL_COLORS);
+    };
+    reset();
+    return {
+      next(wantHit) {
+        const others = slots.filter((_, i) => i !== pos);
+        // Hit: a symbol that is already shown elsewhere; otherwise one that is nowhere on the screen
+        const sym = wantHit ? rng.pick(others) : rng.pick(pool.filter((x) => !slots.includes(x)));
+        slots = slots.slice();
+        slots[pos] = sym;
+        const changed = pos;
+        pos = (pos + 1) % n;
+        return { view: { slots, changed, color }, hit: wantHit };
+      },
+      reset,
+    };
+  },
+  View({ view, solved }) {
+    const n = view.slots.length;
+    const cols = n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    const size = n <= 4 ? 26 : n <= 6 ? 21 : 17;
+    const dup = view.slots.find((x, i) => view.slots.indexOf(x) !== i);
+    return (
+      <Center>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, auto)`, gap: '4cqmin' }}>
+          {view.slots.map((s, i) => {
+            const mark = solved && dup !== undefined;
+            return (
+              <span
+                key={`${i}-${s}`}
+                className={[i === view.changed ? 'sym-pop' : '', mark && s === dup ? 'sym-match' : ''].join(' ')}
+                style={{ display: 'inline-flex', opacity: mark && s !== dup ? 0.3 : 1 }}
+              >
+                <Icon name={s} size={`${size}cqmin`} color={view.color} />
+              </span>
+            );
+          })}
+        </div>
+      </Center>
+    );
+  },
+};
+
 /* ---------- Outlier ---------- */
 
 interface OutlierView {
