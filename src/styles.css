@@ -389,8 +389,8 @@ button.small {
   z-index: 10;
 }
 .pause-button {
-  width: 44px;
-  height: 44px;
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
   padding: 0;
   display: inline-flex;
@@ -518,6 +518,11 @@ button.small {
   z-index: 4;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+.pause-test {
+  background: #f59e0b;
+  color: #1d1f23;
+  opacity: 1;
 }
 .tapped-badge {
   position: absolute;
@@ -720,4 +725,22 @@ button.small {
 
 .app-logo {
   border-radius: 22%;
+}
+
+/* ---------- Test mode ---------- */
+
+.test-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+.test-list li {
+  grid-template-columns: 1fr;
+}
+.test-list .game-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  text-align: left;
 }

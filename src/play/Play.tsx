@@ -4,7 +4,7 @@ import type { GameCtx, GameDef } from '../games/types';
 import { feedbackBeep, stopAllSounds, unlockAudio } from '../lib/audio';
 import { canVibrate, isPC, stopVibration, vibrate } from '../lib/device';
 import { createRng } from '../lib/rng';
-import { gameSetting, getSettings, setSettings, TEMPO_MS, type LayoutMode, type PlayerCount } from '../lib/settings';
+import { DIFFICULTY_LABEL, gameSetting, getSettings, setSettings, TEMPO_MS, type Difficulty, type LayoutMode, type PlayerCount } from '../lib/settings';
 import Icon from '../components/Icon';
 import TimeLine from '../components/TimeLine';
 import Board, { useViewport, type Flash } from './Board';
@@ -45,11 +45,30 @@ const P2_KEYS = ['KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote', 'Backslash'];
 const P1_LABELS = ['A', 'S', 'D', 'F', 'G', 'H'];
 const P2_LABELS = ['J', 'K', 'L', 'Ö', 'Ä', '#'];
 
-export default function Play({ players: requestedPlayers, resume, onExit }: { players: PlayerCount; resume?: SavedSession; onExit: () => void }) {
+/** Test mode: step through single games without winning or automatic game switching. */
+export interface TestOptions {
+  ids: string[];
+  start: number;
+  difficulty: Difficulty;
+}
+
+export default function Play({
+  players: requestedPlayers,
+  resume,
+  test,
+  onExit,
+}: {
+  players: PlayerCount;
+  resume?: SavedSession;
+  test?: TestOptions;
+  onExit: () => void;
+}) {
   const pc = useMemo(isPC, []);
   const players: PlayerCount = pc ? 2 : (resume?.players ?? requestedPlayers);
   const settings = getSettings();
-  const needsLayoutChoice = !pc && players > 2 && !resume;
+  const needsLayoutChoice = !pc && players > 2 && !resume && !test;
+  const [testIndex, setTestIndex] = useState(test?.start ?? 0);
+  const [testDifficulty, setTestDifficulty] = useState<Difficulty>(test?.difficulty ?? 2);
   const [mode, setMode] = useState<LayoutMode>(resume?.mode ?? (players > 2 ? settings.layoutModes[players as 3 | 4] : 'A'));
   const [phase, setPhase] = useState<Phase>(needsLayoutChoice ? 'layout' : 'intro');
   const [scores, setScores] = useState<number[]>(resume?.scores ?? new Array(players).fill(0));
@@ -73,6 +92,7 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
 
   const save = useCallback(
     (gid: string | null, sc: number[]) => {
+      if (test) return;
       saveSession({ players, mode, scores: sc, run: runRef.current.run, runIndex: runRef.current.index, gameId: gid });
     },
     [players, mode],
@@ -80,6 +100,7 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
 
   /** Picks the next game: every active game once per run, no direct repetition. */
   const pickNextGame = useCallback(() => {
+    if (test) return test.ids[testIndex];
     const r = runRef.current;
     const active = activeGameIds(pc);
     // Skip games that were switched off since the run started
@@ -90,7 +111,7 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
     }
     const id = r.run[r.index++];
     return id;
-  }, [pc, rng, gameId]);
+  }, [pc, rng, gameId, test, testIndex]);
 
   const startIntro = useCallback(
     (id: string) => {
@@ -159,6 +180,7 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
 
   const onRound = useCallback(
     (outcome: RoundOutcome): boolean => {
+      if (test) return true;
       if (testRunRef.current) {
         if (outcome === 'point') {
           testRunRef.current = false;
@@ -181,7 +203,7 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
       }
       return true;
     },
-    [gameId, pickNextGame, startIntro],
+    [gameId, pickNextGame, startIntro, test],
   );
 
   // Flashes expire
@@ -222,6 +244,15 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
     phaseStart.current = clock.now();
   };
 
+  /** Test mode: jump to another game of the list (wraps around). */
+  const goTestGame = (delta: number) => {
+    if (!test) return;
+    const i = (testIndex + delta + test.ids.length) % test.ids.length;
+    setTestIndex(i);
+    setGameSeq((x) => x + 1);
+    startIntro(test.ids[i]);
+  };
+
   /* ---------- Input ---------- */
 
   const tap = (player: number) => {
@@ -245,6 +276,11 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
         return;
       }
       if (pause || phase === 'end') return;
+      if (test && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+        e.preventDefault();
+        goTestGame(e.code === 'ArrowLeft' ? -1 : 1);
+        return;
+      }
       let player = -1;
       if (e.code === 'ControlLeft') player = 0;
       else if (e.code === 'NumpadEnter' || e.code === 'ControlRight') player = 1;
@@ -287,8 +323,8 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
   };
 
   const pauseButton = (
-    <button className="pause-button" aria-label="Pause" onPointerDown={(e) => e.stopPropagation()} onClick={doPause}>
-      <Icon name="pause" size={22} />
+    <button className={`pause-button${test ? ' pause-test' : ''}`} aria-label="Pause" onPointerDown={(e) => e.stopPropagation()} onClick={doPause}>
+      <Icon name="pause" size={30} />
     </button>
   );
 
@@ -353,7 +389,7 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
     );
   } else if (phase === 'play' && game) {
     if (game.needs === 'sound') soundHintShown = true;
-    const gs = gameSetting(getSettings(), game.id);
+    const gs = test ? { enabled: true, difficulty: testDifficulty } : gameSetting(getSettings(), game.id);
     const ctx: GameCtx = {
       rng,
       difficulty: game.noDifficulty ? 2 : gs.difficulty,
@@ -429,6 +465,24 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
         <PauseMenu
           view={pause}
           game={game}
+          test={
+            test && {
+              position: `${testIndex + 1} / ${test.ids.length}`,
+              difficulty: game.noDifficulty ? null : testDifficulty,
+              onDifficulty: (d) => {
+                setTestDifficulty(d);
+                setGameSeq((x) => x + 1);
+              },
+              onPrev: () => {
+                doResume();
+                goTestGame(-1);
+              },
+              onNext: () => {
+                doResume();
+                goTestGame(1);
+              },
+            }
+          }
           onView={setPause}
           onResume={doResume}
           onTestRun={() => {
@@ -445,7 +499,7 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
             startIntro(pickNextGame());
           }}
           onQuit={() => {
-            clearSession();
+            if (!test) clearSession();
             onExit();
           }}
         />
@@ -454,9 +508,18 @@ export default function Play({ players: requestedPlayers, resume, onExit }: { pl
   );
 }
 
+interface TestMenu {
+  position: string;
+  difficulty: Difficulty | null;
+  onDifficulty: (d: Difficulty) => void;
+  onPrev: () => void;
+  onNext: () => void;
+}
+
 function PauseMenu({
   view,
   game,
+  test,
   onView,
   onResume,
   onTestRun,
@@ -465,6 +528,7 @@ function PauseMenu({
 }: {
   view: PauseView;
   game: GameDef;
+  test?: TestMenu;
   onView: (v: PauseView) => void;
   onResume: () => void;
   onTestRun: () => void;
@@ -474,7 +538,35 @@ function PauseMenu({
   return (
     <div className="overlay" role="dialog" aria-modal="true">
       <div className="dialog stack">
-        {view === 'menu' && (
+        {view === 'menu' && test && (
+          <>
+            <h2>Testmodus</h2>
+            <p className="muted small">
+              Spiel {test.position}: {game.name}
+            </p>
+            <button className="primary" onClick={onResume}>
+              Weiter
+            </button>
+            <div className="test-nav">
+              <button onClick={test.onPrev}>Vorheriges</button>
+              <button onClick={test.onNext}>Nächstes</button>
+            </div>
+            {test.difficulty !== null && (
+              <div className="segmented" role="group" aria-label="Schwierigkeit">
+                {([1, 2, 3] as const).map((d) => (
+                  <button key={d} className={test.difficulty === d ? 'active' : ''} aria-pressed={test.difficulty === d} onClick={() => test.onDifficulty(d)}>
+                    {DIFFICULTY_LABEL[d]}
+                  </button>
+                ))}
+              </div>
+            )}
+            <button onClick={() => onView('rules')}>Regel: {game.name}</button>
+            <button className="danger" onClick={onQuit}>
+              Zur Spieleliste
+            </button>
+          </>
+        )}
+        {view === 'menu' && !test && (
           <>
             <h2>Pause</h2>
             <button className="primary" onClick={onResume}>

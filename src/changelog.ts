@@ -10,6 +10,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.1.0',
+    date: '2026-12-11',
+    changes: [
+      'Testmodus (in den Einstellungen): jedes Spiel einzeln ausprobieren, mit wählbarer Spielerzahl und Schwierigkeit, vor- und zurückblättern im Pause-Menü.',
+      'Größerer Pause-Button.',
+    ],
+  },
+  {
     version: '1.0.0',
     date: '2026-12-04',
     changes: [

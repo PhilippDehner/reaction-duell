@@ -19,7 +19,7 @@ function Choice<T extends string | number>({ value, options, onChange, label }: 
   );
 }
 
-export default function SettingsScreen({ onBack }: { onBack: () => void }) {
+export default function SettingsScreen({ onBack, onTest }: { onBack: () => void; onTest: () => void }) {
   const s = useSettings();
   const [dialog, setDialog] = useState<'reset' | 'notes' | 'seen' | null>(null);
   const vib = canVibrate();
@@ -89,6 +89,11 @@ export default function SettingsScreen({ onBack }: { onBack: () => void }) {
         <button className="danger" onClick={() => setDialog('reset')}>
           Alles auf Standard zurücksetzen
         </button>
+      </section>
+
+      <section className="card stack">
+        <button onClick={onTest}>Testmodus</button>
+        <p className="muted small">Einzelne Spiele ausprobieren, ohne die Einstellungen zu verändern.</p>
       </section>
 
       <section className="card row-between">
