@@ -11,7 +11,7 @@ import { LETTER_WORDS, OPPOSITES, SYNONYMS, wordClass } from '../data/words';
 import { MORSE } from '../lib/audio';
 import { GAMES } from './registry';
 import type { ChoiceGame, GameCtx, StreamGame, TimingGame } from './types';
-import { BAND_SPACING, bandPool, bandVisible, blockMaze, makeBands, makeMaze, solveMaze } from './shapes';
+import { BAND_SPACING, bandPool, bandVisible, blockMaze, findFour, makeBands, makeMaze, solveMaze } from './shapes';
 import { digitSum, fromRoman, makeStatement, toRoman } from './math';
 import { chooseLetterTask, countLetter } from './words';
 import { comparePair, MIN_RATIO } from './geo';
@@ -21,10 +21,10 @@ const LEVELS: Difficulty[] = [1, 2, 3];
 const ctx = (seed: number, difficulty: Difficulty): GameCtx => ({ rng: createRng(seed), difficulty, intervalMs: 3000 });
 
 describe('registry', () => {
-  it('has unique ids and 41 games (36 tap, 5 choice)', () => {
+  it('has unique ids and 42 games (37 tap, 5 choice)', () => {
     expect(new Set(GAMES.map((g) => g.id)).size).toBe(GAMES.length);
     expect(GAMES.filter((g) => g.kind === 'choice')).toHaveLength(5);
-    expect(GAMES).toHaveLength(41);
+    expect(GAMES).toHaveLength(42);
   });
 });
 
@@ -45,8 +45,8 @@ describe('every tap game', () => {
           } else if (item.hit === want) honoured++;
           if (i % 5 === 4) inst.reset?.();
         }
-        // Games with a natural flow (dice, bigger number, bands, plus/minus) can't always honour the wish
-        if (!['dice', 'bigger', 'bands', 'plusminus'].includes(g.id)) expect(honoured).toBe(150);
+        // Games with a natural flow (dice, bigger number, bands, plus/minus, four in a row) can't always honour the wish
+        if (!['dice', 'bigger', 'bands', 'plusminus', 'fourrow'].includes(g.id)) expect(honoured).toBe(150);
       });
     }
   }
@@ -181,6 +181,26 @@ describe('content checks', () => {
           const [a, b] = comparePair(rng, COUNTRIES.filter((c) => c.level <= d), key, d);
           expect(Math.max(a[key], b[key]) / Math.min(a[key], b[key])).toBeGreaterThanOrEqual(MIN_RATIO[d]);
         }
+  });
+});
+
+describe('four in a row', () => {
+  it('hit exactly when a line of 4 exists; one disc per step; hits do come', () => {
+    const g = GAMES.find((x) => x.id === 'fourrow') as StreamGame;
+    for (const d of LEVELS) {
+      const inst = g.create(ctx(5, d));
+      let hits = 0;
+      for (let i = 0; i < 400; i++) {
+        const it = inst.next(i % 3 === 0);
+        const v = it.view as { size: number; cells: number[] };
+        expect(it.hit).toBe(findFour(v.cells, v.size) !== null);
+        if (it.hit) {
+          hits++;
+          inst.reset?.();
+        }
+      }
+      expect(hits).toBeGreaterThan(30);
+    }
   });
 });
 

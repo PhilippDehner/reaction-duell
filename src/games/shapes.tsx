@@ -149,6 +149,125 @@ export const double: StreamGame<DoubleView> = {
   },
 };
 
+/* ---------- Four in a row ---------- */
+
+/** First line of 4 equal discs (horizontal, vertical or diagonal) as cell indices, or null. Cells: 0 empty, 1/2 colour */
+export function findFour(cells: number[], size: number): number[] | null {
+  const dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const c = cells[y * size + x];
+      if (!c) continue;
+      for (const [dx, dy] of dirs) {
+        const line = [0, 1, 2, 3].map((k) => [x + dx * k, y + dy * k]);
+        if (line.every(([lx, ly]) => lx >= 0 && ly >= 0 && lx < size && ly < size && cells[ly * size + lx] === c)) return line.map(([lx, ly]) => ly * size + lx);
+      }
+    }
+  return null;
+}
+
+/** Longest line of equal discs through cell i. */
+function longestRun(cells: number[], size: number, i: number): number {
+  const c = cells[i];
+  const x0 = i % size;
+  const y0 = Math.floor(i / size);
+  let best = 1;
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
+    let n = 1;
+    for (const sgn of [1, -1])
+      for (let k = 1; ; k++) {
+        const x = x0 + sgn * dx * k;
+        const y = y0 + sgn * dy * k;
+        if (x < 0 || y < 0 || x >= size || y >= size || cells[y * size + x] !== c) break;
+        n++;
+      }
+    best = Math.max(best, n);
+  }
+  return best;
+}
+
+interface FourView {
+  size: number;
+  cells: number[];
+  last: number;
+  line: number[] | null;
+}
+
+const FOUR_COLORS = ['', '#e53935', '#1e63d8'];
+
+export const fourRow: StreamGame<FourView> = {
+  kind: 'stream',
+  id: 'fourrow',
+  name: 'Vier in einer Reihe',
+  category: 'shapes',
+  rules: 'Ein Raster füllt sich nach und nach mit roten und blauen Steinen. Tippt, sobald irgendwo 4 gleiche in einer Reihe liegen – waagrecht, senkrecht oder diagonal.',
+  create({ rng, difficulty }) {
+    const size = [0, 5, 6, 7][difficulty];
+    let cells: number[] = [];
+    /** All possible moves (cell, colour) and whether they complete a line of 4 */
+    const moves = () =>
+      cells.flatMap((c, i) =>
+        c
+          ? []
+          : [1, 2].map((col) => {
+              const next = cells.slice();
+              next[i] = col;
+              return { i, col, four: findFour(next, size) !== null, run: longestRun(next, size, i) };
+            }),
+      );
+    // Start with a partly filled board (no line of 4 yet), so lines come sooner
+    const reset = () => {
+      cells = new Array(size * size).fill(0);
+      for (let k = 0; k < Math.round(size * size * 0.3); k++) {
+        const m = rng.pick(moves().filter((x) => !x.four));
+        cells[m.i] = m.col;
+      }
+    };
+    reset();
+    return {
+      next(wantHit) {
+        let options = moves();
+        // Board (almost) full or no safe move left: start with an empty board
+        if (!options.some((m) => !m.four)) {
+          reset();
+          options = moves();
+        }
+        const wins = options.filter((m) => m.four);
+        const safe = options.filter((m) => !m.four);
+        // Hit wanted but not possible yet: build towards a line (longest run of one colour)
+        const best = Math.max(...safe.map((x) => x.run));
+        const m = wantHit ? (wins.length ? rng.pick(wins) : rng.pick(safe.filter((x) => x.run === best))) : rng.pick(safe);
+        cells = cells.slice();
+        cells[m.i] = m.col;
+        const line = findFour(cells, size);
+        return { view: { size, cells, last: m.i, line }, hit: line !== null };
+      },
+      reset,
+    };
+  },
+  View({ view, solved }) {
+    const { size, cells, last, line } = view;
+    const inLine = new Set(solved ? line ?? [] : []);
+    return (
+      <div className="g-fill">
+        <svg viewBox={`0 0 ${size} ${size}`} style={{ width: '80cqmin', height: '80cqmin' }}>
+          <rect x="0" y="0" width={size} height={size} rx="0.3" fill="var(--surface-2)" />
+          {cells.map((c, i) => {
+            const x = (i % size) + 0.5;
+            const y = Math.floor(i / size) + 0.5;
+            return (
+              <g key={i}>
+                <circle cx={x} cy={y} r="0.38" fill={c ? FOUR_COLORS[c] : 'var(--face-bg)'} className={i === last && !solved ? 'four-new' : undefined} />
+                {inLine.has(i) && <circle cx={x} cy={y} r="0.42" fill="none" stroke="#f59e0b" strokeWidth="0.1" />}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    );
+  },
+};
+
 /* ---------- Outlier ---------- */
 
 interface OutlierView {

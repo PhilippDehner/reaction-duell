@@ -685,6 +685,11 @@ button.small {
     opacity: 0.2;
   }
 }
+.four-new {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sym-pop 0.25s ease-out;
+}
 .sym-match {
   border-radius: 18%;
   outline: 1cqmin solid #f59e0b;
