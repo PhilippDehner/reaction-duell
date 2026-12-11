@@ -4,7 +4,7 @@ import type { Difficulty } from '../lib/settings';
 import Icon from '../components/Icon';
 import { SYMBOL_COLORS, SYMBOL_GROUPS, SYMBOLS_EASY, SYMBOLS_MORE } from '../data/symbols';
 import type { StreamGame } from './types';
-import { Big, Center, Die, Task } from './parts';
+import { Center, Die } from './parts';
 
 /* ---------- Colors ---------- */
 
@@ -27,57 +27,6 @@ export const COLORS: NamedColor[] = [
 export function colorsFor(d: Difficulty): NamedColor[] {
   return COLORS.slice(0, [0, 4, 6, 8][d]);
 }
-
-export type ColorMode = 'word-ink' | 'word-bg' | 'ink-bg';
-
-const COLOR_MODE_TASK: Record<ColorMode, string> = {
-  'word-ink': 'Wort = Schrift',
-  'word-bg': 'Wort = Hintergrund',
-  'ink-bg': 'Schrift = Hintergrund',
-};
-
-export interface ColorView {
-  mode: ColorMode;
-  word: string;
-  ink: string;
-  bg: string;
-}
-
-export const color: StreamGame<ColorView> = {
-  kind: 'stream',
-  id: 'color',
-  name: 'Farbe',
-  category: 'shapes',
-  rules:
-    'Ein Farbwort in einer Schriftfarbe auf einem farbigen Hintergrund. Oben steht, was übereinstimmen muss: Wort und Schriftfarbe, Wort und Hintergrund oder Schriftfarbe und Hintergrund. Das wechselt jede Runde. Tippt, wenn es passt.',
-  create({ rng, difficulty }) {
-    const colors = colorsFor(difficulty);
-    return {
-      next(wantHit) {
-        const mode = rng.pick(['word-ink', 'word-bg', 'ink-bg'] as const);
-        // a and b must match for a hit, c is the third attribute
-        const a = rng.pick(colors);
-        const b = wantHit ? a : rng.pick(colors.filter((x) => x !== a));
-        // Hard: sometimes c matches a or b (a pair that does not count matches)
-        const c = !wantHit && difficulty === 3 && rng.chance(0.4) ? rng.pick([a, b]) : rng.pick(colors.filter((x) => x !== a && x !== b));
-        const [word, ink, bg] = mode === 'word-ink' ? [a, b, c] : mode === 'word-bg' ? [a, c, b] : [c, a, b];
-        const explain = wantHit ? `${COLOR_MODE_TASK[mode]}: ${a.name}` : `Wort ${word.name}, Schrift ${ink.name}, Hintergrund ${bg.name}`;
-        return { view: { mode, word: word.name, ink: ink.hex, bg: bg.hex }, hit: wantHit, explain };
-      },
-    };
-  },
-  View({ view }) {
-    return (
-      <div className="g-fill" style={{ background: view.bg, gap: '4cqmin' }}>
-        <Task plain>{COLOR_MODE_TASK[view.mode]}</Task>
-        {/* dark outline keeps the word readable when ink and background are the same colour */}
-        <Big size={20} color={view.ink} style={{ fontWeight: 900, WebkitTextStroke: '0.06em rgba(0,0,0,0.85)', paintOrder: 'stroke fill' }}>
-          {view.word}
-        </Big>
-      </div>
-    );
-  },
-};
 
 /* ---------- Symbols ---------- */
 

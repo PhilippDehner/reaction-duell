@@ -11,7 +11,7 @@ import { LETTER_WORDS, OPPOSITES, SYNONYMS, wordClass } from '../data/words';
 import { MORSE } from '../lib/audio';
 import { GAMES } from './registry';
 import type { ChoiceGame, GameCtx, StreamGame, TimingGame } from './types';
-import { BAND_SPACING, bandPool, bandVisible, blockMaze, COLORS, makeBands, makeMaze, solveMaze } from './shapes';
+import { BAND_SPACING, bandPool, bandVisible, blockMaze, makeBands, makeMaze, solveMaze } from './shapes';
 import { digitSum, fromRoman, makeStatement, toRoman } from './math';
 import { chooseLetterTask, countLetter } from './words';
 import { comparePair, MIN_RATIO } from './geo';
@@ -21,10 +21,10 @@ const LEVELS: Difficulty[] = [1, 2, 3];
 const ctx = (seed: number, difficulty: Difficulty): GameCtx => ({ rng: createRng(seed), difficulty, intervalMs: 3000 });
 
 describe('registry', () => {
-  it('has unique ids and 41 games (36 tap, 5 choice)', () => {
+  it('has unique ids and 40 games (35 tap, 5 choice)', () => {
     expect(new Set(GAMES.map((g) => g.id)).size).toBe(GAMES.length);
     expect(GAMES.filter((g) => g.kind === 'choice')).toHaveLength(5);
-    expect(GAMES).toHaveLength(41);
+    expect(GAMES).toHaveLength(40);
   });
 });
 
@@ -87,28 +87,6 @@ describe('every timing game', () => {
 });
 
 describe('content checks', () => {
-  it('color: hit exactly when the pair of the mode matches', () => {
-    const g = GAMES.find((x) => x.id === 'color') as StreamGame;
-    const modes = new Set<string>();
-    for (const d of LEVELS) {
-      const inst = g.create(ctx(9, d));
-      for (let i = 0; i < 300; i++) {
-        const it = inst.next(i % 2 === 0);
-        const v = it.view as { mode: string; word: string; ink: string; bg: string };
-        modes.add(v.mode);
-        const word = COLORS.find((c) => c.name === v.word)!.hex;
-        const [a, b] = v.mode === 'word-ink' ? [word, v.ink] : v.mode === 'word-bg' ? [word, v.bg] : [v.ink, v.bg];
-        expect(it.hit).toBe(a === b);
-        // on a hit the third attribute differs
-        const c = v.mode === 'word-ink' ? v.bg : v.mode === 'word-bg' ? v.ink : word;
-        if (it.hit) expect(c).not.toBe(a);
-        // lures (third attribute matching) only on hard
-        if (d < 3) expect(new Set([word, v.ink, v.bg]).size).toBe(it.hit ? 2 : 3);
-      }
-    }
-    expect(modes.size).toBe(3);
-  });
-
   it('math statements are true exactly when marked so', () => {
     const rng = createRng(4);
     for (const d of LEVELS)
