@@ -88,8 +88,9 @@ export const collision: TimingGame<CollisionView> = {
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: H }}>
           <circle cx={xl} cy={H / 2} r={r} fill="#e53935" />
           <circle cx={xr} cy={H / 2} r={r} fill="#1e88e5" />
-          {!(solved && hit) && <rect x={(0.5 - view.zone / 2) * W} y="0" width={view.zone * W} height={H} fill="var(--zone)" rx="6" />}
-          {hit && solved && <circle cx={W / 2} cy={H / 2} r={r * 2.2} fill="none" stroke="#f59e0b" strokeWidth="5" />}
+          {/* Solution (at the moment of the player's tap): zone uncovered, collision point marked */}
+          {!solved && <rect x={(0.5 - view.zone / 2) * W} y="0" width={view.zone * W} height={H} fill="var(--zone)" rx="6" />}
+          {solved && <circle cx={W / 2} cy={H / 2} r={r * 2.2} fill="none" stroke="#f59e0b" strokeWidth="5" strokeDasharray={hit ? undefined : '8 6'} />}
         </svg>
       </div>
     );

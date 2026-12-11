@@ -374,7 +374,8 @@ export const TimingRunner = forwardRef<RunnerApi, RunnerProps & { game: TimingGa
         return p.chrome(
           i,
           <>
-            {round && <View view={round.view} t={t} size={size} solved={solved} />}
+            {/* Solution: each player sees the moment of their own tap */}
+            {round && <View view={round.view} t={solved && tapT !== null ? tapT : t} size={size} solved={solved} />}
             {!solved && tapT !== null && <div className="tapped-badge">getippt</div>}
           </>,
           { solution, keyHint: p.keyHints?.[i] },
