@@ -666,6 +666,8 @@ button.small {
   width: 100%;
   height: 18cqmin;
   background: var(--surface-2);
+  /* symbols are only visible inside the band */
+  overflow: hidden;
 }
 .g-band-item {
   position: absolute;
@@ -681,15 +683,6 @@ button.small {
   height: 0;
   border-top: 0.6cqmin dashed var(--accent);
   pointer-events: none;
-}
-.pm-count {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-size: max(14px, 9cqmin);
-  white-space: nowrap;
-  box-shadow: 0 0 0 0.3em var(--surface-2);
 }
 .g-pm {
   display: grid;

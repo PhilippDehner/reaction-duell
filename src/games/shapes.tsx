@@ -207,11 +207,14 @@ interface BandsView {
   color2: string;
 }
 
+/** A symbol counts as visible while any part of it is in the band: its center up to this far outside (band widths) */
+export const BAND_MARGIN = 0.08;
+
 /** Time interval (ms) in which symbol i of a band is visible. */
 export function bandVisible(i: number, spacing: number, speed: number, offset = 0): [number, number] {
-  // Band 1 position: x = 1 - ((i + 1) * spacing + offset) + speed * t (band 2 mirrored); visible while 0 <= x <= 1
-  const start = ((i + 1) * spacing + offset - 1) / speed;
-  return [start * 1000, (start + 1 / speed) * 1000];
+  // Band 1 position: x = 1 - ((i + 1) * spacing + offset) + speed * t (band 2 mirrored); visible while -m <= x <= 1 + m
+  const start = ((i + 1) * spacing + offset - 1 - BAND_MARGIN) / speed;
+  return [start * 1000, (start + (1 + 2 * BAND_MARGIN) / speed) * 1000];
 }
 
 /**
@@ -228,8 +231,8 @@ export function makeBands(
 ): { band1: string[]; band2: string[]; offset: number; window: [number, number] } {
   const offset = spacing / 2;
   const LEN = 80;
-  // Symbols i and i-k of one band are visible together if k * spacing < 1
-  const visibleCount = Math.ceil(1 / spacing) - 1;
+  // Symbols i and i-k of one band are visible together if k * spacing < 1 + 2m
+  const visibleCount = Math.ceil((1 + 2 * BAND_MARGIN) / spacing) - 1;
   const band1: string[] = [];
   for (let i = 0; i < LEN; i++) {
     const recent = band1.slice(Math.max(0, i - visibleCount));
@@ -242,14 +245,16 @@ export function makeBands(
     const [a, b] = bandVisible(j, spacing, speed, offset);
     const recent = band2.slice(Math.max(0, j - visibleCount));
     const overlapping = band1.filter((_, i) => vis1[i][0] < b && vis1[i][1] > a);
-    let candidates: string[];
+    let candidates: string[] = [];
     if (planned < 0 && a >= matchAfterMs) {
-      planned = j;
       candidates = overlapping.filter((s) => !recent.includes(s));
-    } else {
-      candidates = pool.filter((s) => !recent.includes(s) && !overlapping.includes(s));
+      // No usable symbol here: plan the match for the next one (otherwise there would never be a match)
+      if (candidates.length) planned = j;
     }
-    if (candidates.length === 0) candidates = pool.filter((s) => !recent.includes(s));
+    if (!candidates.length) {
+      candidates = pool.filter((s) => !recent.includes(s) && !overlapping.includes(s));
+      if (candidates.length === 0) candidates = pool.filter((s) => !recent.includes(s));
+    }
     band2.push(rng.pick(candidates));
   }
   // First window where the same symbol is visible on both bands
@@ -285,12 +290,12 @@ export const bands: StreamGame<BandsView> = {
     'Zwei Bänder mit Symbolen laufen über den Bildschirm, eins von links, eins von rechts. Tippt, sobald dasselbe Symbol auf beiden Bändern gleichzeitig zu sehen ist – egal wo.',
   long: true,
   create({ rng, difficulty }) {
-    const speed = [0, 0.09, 0.13, 0.18][difficulty];
+    const speed = [0, 0.11, 0.15, 0.2][difficulty];
     const spacing = BAND_SPACING;
     return {
       next() {
         const pool = bandPool(rng, difficulty);
-        const { band1, band2, offset, window } = makeBands(rng, pool, spacing, speed, rng.int(2500, 7000));
+        const { band1, band2, offset, window } = makeBands(rng, pool, spacing, speed, rng.int(1500, 5000));
         return {
           view: { band1, band2, spacing, speed, offset, color2: rng.pick(SYMBOL_COLORS) },
           hit: true,
@@ -377,7 +382,6 @@ export const plusMinus: StreamGame<PlusMinusView> = {
     while (k < view.times.length && view.times[k] <= t) k++;
     const plusSet = new Set(view.order.slice(0, k));
     const isPlus = Array.from({ length: n }, (_, i) => plusSet.has(i));
-    const plusCount = k;
     // Solution: minuses of the upper half (from top left) swap one by one with pluses of the
     // lower half (from the bottom row), so the halves show which sign is in the majority
     const swaps = useMemo(() => {
@@ -403,7 +407,6 @@ export const plusMinus: StreamGame<PlusMinusView> = {
     }, [solved, swaps]);
     const cells = isPlus.slice();
     if (solved) for (const [a, b] of swaps.slice(0, step)) [cells[a], cells[b]] = [cells[b], cells[a]];
-    const done = solved && step >= swaps.length;
     return (
       <div className="g-fill">
         <div className="g-pm" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)`, fontSize: `${Math.min(size.w / cols, size.h / rows) * 0.8}px` }}>
@@ -416,11 +419,6 @@ export const plusMinus: StreamGame<PlusMinusView> = {
           )}
         </div>
         {solved && <div className="pm-half-line" style={{ top: `${(Math.floor(rows / 2) / rows) * 100}%` }} />}
-        {done && (
-          <div className="g-task plain pm-count">
-            {plusCount} + · {n - plusCount} −
-          </div>
-        )}
       </div>
     );
   },
