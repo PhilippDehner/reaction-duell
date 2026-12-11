@@ -108,6 +108,50 @@ export const letters: StreamGame<{ task: string; word: string }> = {
   },
 };
 
+/* ---------- Alphabetical order ---------- */
+
+const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+export const alphabet: StreamGame<{ letters: string[] }> = {
+  kind: 'stream',
+  id: 'alphabet',
+  name: 'Alphabet',
+  category: 'words',
+  rules: 'Buchstaben stehen nebeneinander. Tippt, wenn sie in der Reihenfolge des Alphabets stehen (A links).',
+  create({ rng, difficulty }) {
+    const n = [0, 2, 4, 6][difficulty];
+    return {
+      next(wantHit) {
+        // Hard: letters from a narrow part of the alphabet (e.g. M N P R S T)
+        const from = difficulty === 3 ? rng.int(0, ALPHABET.length - 10) : 0;
+        const pool = difficulty === 3 ? ALPHABET.slice(from, from + 10) : ALPHABET;
+        const sorted = rng.sample(pool, n).sort();
+        let letters = sorted;
+        if (!wantHit) {
+          do letters = rng.shuffle(sorted);
+          while (letters.every((l, i) => l === sorted[i]));
+          // Medium and hard: often only two neighbours swapped
+          if (difficulty >= 2 && rng.chance(0.6)) {
+            const i = rng.int(0, n - 2);
+            letters = sorted.slice();
+            [letters[i], letters[i + 1]] = [letters[i + 1], letters[i]];
+          }
+        }
+        return { view: { letters }, hit: wantHit, explain: wantHit ? undefined : `Richtig: ${sorted.join(' ')}` };
+      },
+    };
+  },
+  View({ view }) {
+    return (
+      <Center>
+        <Big size={view.letters.length > 4 ? 17 : 24} style={{ letterSpacing: '0.25em' }}>
+          {view.letters.join('')}
+        </Big>
+      </Center>
+    );
+  },
+};
+
 /* ---------- Opposites / synonyms ---------- */
 
 function pairGame(id: string, name: string, list: WordPair[], rules: string): StreamGame<{ a: string; b: string }> {

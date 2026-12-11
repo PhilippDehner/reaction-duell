@@ -21,10 +21,10 @@ const LEVELS: Difficulty[] = [1, 2, 3];
 const ctx = (seed: number, difficulty: Difficulty): GameCtx => ({ rng: createRng(seed), difficulty, intervalMs: 3000 });
 
 describe('registry', () => {
-  it('has unique ids and 40 games (35 tap, 5 choice)', () => {
+  it('has unique ids and 41 games (36 tap, 5 choice)', () => {
     expect(new Set(GAMES.map((g) => g.id)).size).toBe(GAMES.length);
     expect(GAMES.filter((g) => g.kind === 'choice')).toHaveLength(5);
-    expect(GAMES).toHaveLength(40);
+    expect(GAMES).toHaveLength(41);
   });
 });
 

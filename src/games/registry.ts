@@ -3,7 +3,7 @@ import type { CategoryId, GameDef } from './types';
 import { collision, countdown, mash, signal, vibration } from './reaction';
 import { bands, color, dice, maze, outlier, plusMinus, symbols } from './shapes';
 import { bigger, count, digitSumGame, mathStatements, order, roman } from './math';
-import { letters, opposite, synonym, wordImage } from './words';
+import { alphabet, letters, opposite, synonym, wordImage } from './words';
 import { area, capital, compass, flag, population } from './geo';
 import { clockHand, clockMatch } from './time';
 import { animalSound, interval, keySignature, morseSound, morseVibrate, noteReading } from './music';
@@ -14,7 +14,7 @@ export const GAMES: GameDef[] = [
   signal, mash, collision, countdown, vibration,
   color, symbols, outlier, bands, maze, plusMinus, dice,
   mathStatements, count, bigger, digitSumGame, order, roman,
-  wordImage, letters, opposite, synonym,
+  wordImage, letters, alphabet, opposite, synonym,
   flag, capital, population, area, compass,
   clockMatch, clockHand,
   noteReading, interval, keySignature, animalSound, morseSound, morseVibrate,
