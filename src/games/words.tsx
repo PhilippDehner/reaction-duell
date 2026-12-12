@@ -176,7 +176,7 @@ function pairGame(id: string, name: string, list: WordPair[], rules: string): St
           const q = rng.pick(all.filter((x) => x.topic !== p.topic && wordClass(x.a) === wordClass(p.a)));
           const a = rng.chance(0.5) ? p.a : p.b;
           const b = rng.chance(0.5) ? q.a : q.b;
-          return { view: rng.chance(0.5) ? { a, b } : { a: b, b: a }, hit: false, explain: `${p.a} – ${p.b}` };
+          return { view: rng.chance(0.5) ? { a, b } : { a: b, b: a }, hit: false };
         },
       };
     },
