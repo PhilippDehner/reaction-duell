@@ -482,6 +482,9 @@ interface PlusMinusView {
   times: number[];
 }
 
+/** Maximum duration of the Plus/Minus solution animation (ms) */
+const PM_SWAP_MS = 1500;
+
 export const plusMinus: StreamGame<PlusMinusView> = {
   kind: 'stream',
   id: 'plusminus',
@@ -489,8 +492,10 @@ export const plusMinus: StreamGame<PlusMinusView> = {
   category: 'shapes',
   rules: 'Das Raster ist voller Minuszeichen, nach und nach werden daraus Pluszeichen. Tippt, sobald mehr Plus- als Minuszeichen da sind.',
   long: true,
-  // The swap animation takes up to 1.5 s; only then the verdict, and the result stays visible
-  verdictDelayMs: 1500,
+  // Verdict only after the swap animation; then the result stays visible
+  verdictDelayMs: PM_SWAP_MS,
+  // The sorted grid needs a moment to be compared with the half line
+  solutionExtraMs: 1500,
   create({ rng, difficulty }) {
     const [cols, rows] = [[0, 0], [10, 8], [15, 12], [20, 16]][difficulty];
     return {
@@ -528,27 +533,28 @@ export const plusMinus: StreamGame<PlusMinusView> = {
     while (k < view.times.length && view.times[k] <= t) k++;
     const plusSet = new Set(view.order.slice(0, k));
     const isPlus = Array.from({ length: n }, (_, i) => plusSet.has(i));
-    // Solution: minuses of the upper half (from top left) swap one by one with pluses of the
-    // lower half (from the bottom row), so the halves show which sign is in the majority
+    // Solution: the grid is sorted, pluses to the top, minuses to the bottom. Minuses from the top left
+    // swap one by one with pluses from the bottom row; the border to the half line shows the majority
     const swaps = useMemo(() => {
-      const upper = Math.floor(rows / 2) * cols;
-      const minusesUp = isPlus.slice(0, upper).flatMap((p, i) => (p ? [] : [i]));
+      const plusCount = isPlus.filter(Boolean).length;
+      const minusesUp = isPlus.slice(0, plusCount).flatMap((p, i) => (p ? [] : [i]));
       const plusesDown: number[] = [];
-      for (let r = rows - 1; r >= Math.floor(rows / 2); r--) for (let c = 0; c < cols; c++) if (isPlus[r * cols + c]) plusesDown.push(r * cols + c);
-      return minusesUp.slice(0, plusesDown.length).map((m, i) => [m, plusesDown[i]] as const);
+      for (let r = rows - 1; r >= 0; r--) for (let c = 0; c < cols; c++) if (r * cols + c >= plusCount && isPlus[r * cols + c]) plusesDown.push(r * cols + c);
+      return minusesUp.map((m, i) => [m, plusesDown[i]] as const);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [solved, k, cols, rows]);
     const [step, setStep] = useState(0);
     useEffect(() => {
       setStep(0);
       if (!solved || !swaps.length) return;
-      const stepMs = Math.max(15, Math.min(120, 1500 / swaps.length));
-      let i = 0;
+      // At most PM_SWAP_MS in total (the verdict follows after that), at most 120 ms per swap
+      const total = Math.min(PM_SWAP_MS, swaps.length * 120);
+      const start = performance.now();
       const id = setInterval(() => {
-        i++;
+        const i = Math.min(swaps.length, Math.ceil(((performance.now() - start) / total) * swaps.length));
         setStep(i);
         if (i >= swaps.length) clearInterval(id);
-      }, stepMs);
+      }, 15);
       return () => clearInterval(id);
     }, [solved, swaps]);
     const cells = isPlus.slice();
