@@ -121,6 +121,8 @@ interface GameBase {
   needs?: 'vibration' | 'sound';
   /** Longer game: switch after 3 points or 4 rounds without point */
   long?: boolean;
+  /** Extra time the solution is shown, e.g. for a solution animation (ms) */
+  solutionExtraMs?: number;
 }
 
 export interface StreamGame<V = any> extends GameBase {

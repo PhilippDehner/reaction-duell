@@ -105,7 +105,7 @@ export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGa
     st.solKind = kind;
     st.outcome = outcome;
     st.frozenT = t;
-    st.solEnd = p.clock.now() + p.solutionMs;
+    st.solEnd = p.clock.now() + p.solutionMs + (p.game.solutionExtraMs ?? 0);
     st.cleanup?.();
     st.cleanup = undefined;
     stopAllSounds();

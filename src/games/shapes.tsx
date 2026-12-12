@@ -489,6 +489,8 @@ export const plusMinus: StreamGame<PlusMinusView> = {
   category: 'shapes',
   rules: 'Das Raster ist voller Minuszeichen, nach und nach werden daraus Pluszeichen. Tippt, sobald mehr Plus- als Minuszeichen da sind.',
   long: true,
+  // The swap animation takes up to 1.5 s; afterwards the result stays visible for the normal solution time
+  solutionExtraMs: 1500,
   create({ rng, difficulty }) {
     const [cols, rows] = [[0, 0], [10, 8], [15, 12], [20, 16]][difficulty];
     return {
