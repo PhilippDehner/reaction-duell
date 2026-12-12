@@ -124,6 +124,8 @@ interface GameBase {
   /** Tap games: the verdict (point, feedback, "Treffer"/"Kein Treffer") only comes this long after
    *  the solution starts, e.g. after a solution animation; the solution is shown that much longer (ms) */
   verdictDelayMs?: number;
+  /** Extra time the solution is shown after the verdict (ms) */
+  solutionExtraMs?: number;
 }
 
 export interface StreamGame<V = any> extends GameBase {

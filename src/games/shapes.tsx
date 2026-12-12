@@ -494,6 +494,8 @@ export const plusMinus: StreamGame<PlusMinusView> = {
   long: true,
   // Verdict only after the swap animation; then the result stays visible
   verdictDelayMs: PM_SWAP_MS,
+  // The sorted grid needs a moment to be compared with the half line
+  solutionExtraMs: 1500,
   create({ rng, difficulty }) {
     const [cols, rows] = [[0, 0], [10, 8], [15, 12], [20, 16]][difficulty];
     return {
