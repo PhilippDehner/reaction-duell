@@ -78,13 +78,17 @@ interface StreamState {
   solKind: 'ok' | 'err' | 'miss';
   outcome: RoundOutcome;
   frozenT: number;
+  /** Time from which the verdict is shown */
+  verdictAt: number;
+  /** Point to award once the verdict is shown */
+  pending: { player: number; delta: number } | null;
   stopped: boolean;
   cleanup?: (() => void) | void;
 }
 
 export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGame }>(function StreamRunner(p, ref) {
   const inst = useRef(p.game.create(p.ctx));
-  const s = useRef<StreamState>({ item: null, start: 0, nonHits: 0, phase: 'show', solEnd: 0, solKind: 'ok', outcome: 'none', frozenT: 0, stopped: false });
+  const s = useRef<StreamState>({ item: null, start: 0, nonHits: 0, phase: 'show', solEnd: 0, solKind: 'ok', outcome: 'none', frozenT: 0, verdictAt: 0, pending: null, stopped: false });
   useCleanupSounds();
 
   const show = () => {
@@ -101,11 +105,13 @@ export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGa
 
   const solve = (kind: StreamState['solKind'], outcome: RoundOutcome, t: number) => {
     const st = s.current;
+    const delay = p.game.verdictDelayMs ?? 0;
     st.phase = 'solution';
     st.solKind = kind;
     st.outcome = outcome;
     st.frozenT = t;
-    st.solEnd = p.clock.now() + p.solutionMs;
+    st.verdictAt = p.clock.now() + delay;
+    st.solEnd = st.verdictAt + p.solutionMs;
     st.cleanup?.();
     st.cleanup = undefined;
     stopAllSounds();
@@ -141,8 +147,12 @@ export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGa
         st.nonHits++;
         finishRound('none');
       }
-    } else if (now >= st.solEnd) {
-      finishRound(st.outcome);
+    } else {
+      if (st.pending && now >= st.verdictAt) {
+        p.award(st.pending.player, st.pending.delta);
+        st.pending = null;
+      }
+      if (now >= st.solEnd) finishRound(st.outcome);
     }
   });
 
@@ -151,9 +161,11 @@ export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGa
     if (st.stopped || p.clock.paused || st.phase !== 'show' || !st.item) return;
     const t = p.clock.now() - st.start;
     const correct = isHitAt(st.item, t);
-    p.award(player, correct ? 1 : -1);
     st.nonHits = 0;
     solve(correct ? 'ok' : 'err', 'point', t);
+    const delta = correct ? 1 : -1;
+    if (p.game.verdictDelayMs) st.pending = { player, delta };
+    else p.award(player, delta);
   };
 
   useImperativeHandle(ref, () => ({ tap }));
@@ -177,7 +189,7 @@ export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGa
             {showLine && <TimeLine fraction={1 - t / dur} />}
           </>,
           {
-            solution: st.phase === 'solution' ? <Solution kind={st.solKind} text={st.item?.explain} /> : undefined,
+            solution: st.phase === 'solution' && now >= st.verdictAt ? <Solution kind={st.solKind} text={st.item?.explain} /> : undefined,
             keyHint: p.keyHints?.[i],
           },
         )

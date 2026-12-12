@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Rng } from '../lib/rng';
 import type { Difficulty } from '../lib/settings';
 import Icon from '../components/Icon';
@@ -489,6 +489,8 @@ export const plusMinus: StreamGame<PlusMinusView> = {
   category: 'shapes',
   rules: 'Das Raster ist voller Minuszeichen, nach und nach werden daraus Pluszeichen. Tippt, sobald mehr Plus- als Minuszeichen da sind.',
   long: true,
+  // The swap animation takes up to 1.5 s; only then the verdict, and the result stays visible
+  verdictDelayMs: 1500,
   create({ rng, difficulty }) {
     const [cols, rows] = [[0, 0], [10, 8], [15, 12], [20, 16]][difficulty];
     return {
@@ -536,8 +538,21 @@ export const plusMinus: StreamGame<PlusMinusView> = {
       return minusesUp.slice(0, plusesDown.length).map((m, i) => [m, plusesDown[i]] as const);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [solved, k, cols, rows]);
+    const [step, setStep] = useState(0);
+    useEffect(() => {
+      setStep(0);
+      if (!solved || !swaps.length) return;
+      const stepMs = Math.max(15, Math.min(120, 1500 / swaps.length));
+      let i = 0;
+      const id = setInterval(() => {
+        i++;
+        setStep(i);
+        if (i >= swaps.length) clearInterval(id);
+      }, stepMs);
+      return () => clearInterval(id);
+    }, [solved, swaps]);
     const cells = isPlus.slice();
-    if (solved) for (const [a, b] of swaps) [cells[a], cells[b]] = [cells[b], cells[a]];
+    if (solved) for (const [a, b] of swaps.slice(0, step)) [cells[a], cells[b]] = [cells[b], cells[a]];
     return (
       <div className="g-fill">
         <div className="g-pm" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)`, fontSize: `min(${80 / cols}cqw, ${80 / rows}cqh)` }}>
