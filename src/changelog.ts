@@ -10,6 +10,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.5.0',
+    date: '2026-12-31',
+    changes: [
+      'Spiel-Erklärung: größerer Text, auch bei 3 und 4 Spielern gut lesbar. Es geht los, wenn alle „bereit“ getippt haben oder die Zeit abläuft.',
+      'Neben dem Punktestand steht, wie viele Punkte zum Sieg nötig sind.',
+      'Die Lösung zeigt allen, wer getippt hat.',
+      'Nach einer Pause geht es mit kurzem Vorlauf weiter.',
+      'Über „Zum Menü“ bleibt der Spielstand gespeichert und lässt sich auf der Startseite fortsetzen.',
+      'Aufteilung bei 3 und 4 Spielern in Ruhe wählen und mit „Los geht’s“ starten.',
+      'Spieleliste: Anzahl aktiver Spiele, „Alle einschalten“ und größere Schaltflächen.',
+      'PC: Die Erklärung zeigt die eigenen Tasten, Spieler 2 kann auch die normale Enter-Taste nutzen, Escape öffnet die Pause.',
+      'Der Bildschirm bleibt während des Spiels an; die Zurück-Taste schließt zuerst offene Fenster.',
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-11',
     changes: [

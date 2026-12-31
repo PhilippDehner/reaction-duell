@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { APP_NAME } from '../config';
 import { isPC } from '../lib/device';
 import { isIOS, promptInstall, shareApp, useInstallState } from '../lib/pwa';
 import { readJson, writeJson } from '../lib/storage';
+import Dialog from './Dialog';
 import Icon from './Icon';
 
 const HINT_KEY = 'installHintDismissed';
@@ -82,21 +83,10 @@ export default function AppActions() {
 }
 
 function InstallHowTo({ onClose }: { onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => closeRef.current?.focus({ preventScroll: true }), []);
   const ios = isIOS();
   const pc = isPC();
   return (
-    <div
-      className="overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="install-title"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="dialog stack">
-        <h2 id="install-title">App installieren</h2>
+    <Dialog title="App installieren" onClose={onClose}>
         {ios ? (
           <ol className="howto">
             <li>
@@ -134,10 +124,9 @@ function InstallHowTo({ onClose }: { onClose: () => void }) {
         <p className="muted small">
           Ist die App schon installiert, kannst du sie direkt vom Startbildschirm aus starten.
         </p>
-        <button ref={closeRef} className="primary" onClick={onClose}>
+        <button className="primary" onClick={onClose}>
           Schließen
         </button>
-      </div>
-    </div>
+    </Dialog>
   );
 }

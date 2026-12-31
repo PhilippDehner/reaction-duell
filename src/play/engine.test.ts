@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRng } from '../lib/rng';
 import { afterRound, NEW_SWITCH_STATE, nextRun, places, scoreMash, scoreTiming, wantHit, winner } from './engine';
 import { GameClock } from './clock';
-import { boardCenter, computeLayout } from './layout';
+import { boardCenter, computeLayout, introLayout } from './layout';
 
 describe('winner', () => {
   it('needs the target and a single leader', () => {
@@ -203,5 +203,19 @@ describe('computeLayout', () => {
     const faces = computeLayout(1200, 800, 2, 'A', true);
     expect(faces.map((f) => f.rot)).toEqual([0, 0]);
     expect(faces[1].x).toBeGreaterThan(faces[0].x);
+  });
+
+  it('explanation: small diagonal faces are shown upright towards their player', () => {
+    for (const [W, H] of [
+      [375, 700],
+      [700, 375],
+    ]) {
+      const faces = computeLayout(W, H, 4, 'B', false);
+      introLayout(faces).forEach((f, i) => {
+        const bottom = faces[i].y > H / 2;
+        expect(f.rot).toBe(bottom ? 0 : 180);
+        expect([f.cw, f.ch]).toEqual([f.w, f.h]);
+      });
+    }
   });
 });

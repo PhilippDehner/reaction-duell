@@ -10,6 +10,23 @@ import { useEffect, useRef } from 'react';
 
 export const APP_BACK_EVENT = 'app-back';
 
+const openDialogs: (() => void)[] = [];
+
+/** Registers an open dialog; returns the function that removes it again. */
+export function registerDialog(close: () => void): () => void {
+  openDialogs.push(close);
+  return () => {
+    openDialogs.splice(openDialogs.indexOf(close), 1);
+  };
+}
+
+/** Closes the topmost dialog; false if none is open. */
+export function closeTopDialog(): boolean {
+  const close = openDialogs[openDialogs.length - 1];
+  close?.();
+  return !!close;
+}
+
 export function useBackNavigation(atHome: boolean, onBack: () => void) {
   const guard = useRef(false);
   const skip = useRef(false);

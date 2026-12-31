@@ -6,19 +6,24 @@ import { canVibrate, isPC, stopVibration, vibrate } from '../lib/device';
 import { createRng } from '../lib/rng';
 import { DIFFICULTY_LABEL, gameSetting, getSettings, setSettings, TEMPO_MS, type Difficulty, type LayoutMode, type PlayerCount } from '../lib/settings';
 import Icon from '../components/Icon';
-import TimeLine from '../components/TimeLine';
+import Dialog from '../components/Dialog';
 import Board, { useViewport, type Flash } from './Board';
 import { GameClock } from './clock';
 import { afterRound, NEW_SWITCH_STATE, nextRun, places, winner, type RoundOutcome, type SwitchState } from './engine';
-import { boardCenter, computeLayout } from './layout';
+import { boardCenter, computeLayout, fullFaces, introLayout } from './layout';
+import Intro from './Intro';
 import { APP_BACK_EVENT } from '../lib/backNav';
+import { useWakeLock } from '../lib/wakeLock';
 import { ChoiceRunner, MashRunner, StreamRunner, TimingRunner, type RunnerApi, type RunnerProps } from './runners';
 import { clearSession, saveSession, type SavedSession } from './session';
 
 type Phase = 'layout' | 'intro' | 'play' | 'end';
-type PauseView = 'menu' | 'rules' | 'quit';
+type PauseView = 'menu' | 'rules';
 
-const LAYOUT_SECONDS = 5;
+/** Lead-in after a pause, so nobody is surprised by the running game */
+const RESUME_MS = 1500;
+/** Taps right after the explanation appears still belong to the previous round */
+const INTRO_GUARD_MS = 700;
 
 /** Seed from the URL (?seed=123) for reproducible test runs; otherwise truly random. */
 function urlSeed(): number | undefined {
@@ -45,6 +50,9 @@ const P1_KEYS = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH'];
 const P2_KEYS = ['KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote', 'Backslash'];
 const P1_LABELS = ['A', 'S', 'D', 'F', 'G', 'H'];
 const P2_LABELS = ['J', 'K', 'L', 'Ö', 'Ä', '#'];
+
+/** Answers in choice games per difficulty */
+const OPTION_COUNT: Record<Difficulty, number> = { 1: 2, 2: 4, 3: 6 };
 
 /** Test mode: step through single games without winning or automatic game switching. */
 export interface TestOptions {
@@ -75,7 +83,9 @@ export default function Play({
   const [scores, setScores] = useState<number[]>(resume?.scores ?? new Array(players).fill(0));
   const [gameId, setGameId] = useState<string | null>(resume?.gameId ?? null);
   const [gameSeq, setGameSeq] = useState(0);
-  const [pause, setPause] = useState<PauseView | null>(null);
+  const [pause, setPause] = useState<PauseView | 'resuming' | null>(null);
+  /** Players who confirmed the explanation */
+  const [ready, setReady] = useState<boolean[]>(new Array(players).fill(false));
   const [testRun, setTestRun] = useState(false);
   const [flashes, setFlashes] = useState<(Flash | null)[]>(new Array(players).fill(null));
 
@@ -88,8 +98,11 @@ export default function Play({
   const runRef = useRef<{ run: string[]; index: number }>({ run: resume?.run ?? [], index: resume?.runIndex ?? 0 });
   const phaseStart = useRef(0);
 
+  useWakeLock();
+
   const { W, H } = useViewport();
   const faces = useMemo(() => computeLayout(W, H, players, mode, pc), [W, H, players, mode, pc]);
+  const introFaces = useMemo(() => introLayout(faces), [faces]);
   const center = useMemo(() => boardCenter(W, H, players, mode, pc), [W, H, players, mode, pc]);
 
   const save = useCallback(
@@ -122,17 +135,17 @@ export default function Play({
       testRunRef.current = false;
       setTestRun(false);
       phaseStart.current = clock.now();
+      setReady(new Array(players).fill(false));
       setPhase('intro');
       save(id, scoresRef.current);
     },
-    [clock, save],
+    [clock, save, players],
   );
 
   // First game (also when resuming)
   useEffect(() => {
     if (phase === 'intro' && gameId === null) startIntro(pickNextGame());
     else if (phase === 'intro' && phaseStart.current === 0) phaseStart.current = clock.now();
-    if (phase === 'layout' && phaseStart.current === 0) phaseStart.current = clock.now();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -156,10 +169,22 @@ export default function Play({
     return () => window.removeEventListener(APP_BACK_EVENT, onBack);
   }, [phase, doPause, onExit]);
 
-  const doResume = () => {
+  const resumeNow = useCallback(() => {
     clock.resume();
     setPause(null);
+  }, [clock]);
+
+  /** A running game continues after a short lead-in, the explanation right away. */
+  const doResume = () => {
+    if (phase === 'play') setPause('resuming');
+    else resumeNow();
   };
+
+  useEffect(() => {
+    if (pause !== 'resuming') return;
+    const id = setTimeout(resumeNow, RESUME_MS);
+    return () => clearTimeout(id);
+  }, [pause, resumeNow]);
 
   useEffect(() => {
     const onVis = () => {
@@ -225,20 +250,16 @@ export default function Play({
     return () => clearTimeout(id);
   }, [flashes]);
 
-  /* ---------- Layout choice and intro timing ---------- */
+  /* ---------- Intro timing ---------- */
 
   const [, setTick] = useState(0);
   useEffect(() => {
-    if (phase !== 'layout' && phase !== 'intro') return;
+    if (phase !== 'intro') return;
     let id = 0;
     const loop = () => {
       const elapsed = clock.now() - phaseStart.current;
       if (!clock.paused) {
-        if (phase === 'layout' && elapsed >= LAYOUT_SECONDS * 1000) {
-          startIntro(pickNextGame());
-          return;
-        }
-        if (phase === 'intro' && elapsed >= getSettings().introSeconds * 1000) {
+        if (elapsed >= getSettings().introSeconds * 1000) {
           setPhase('play');
           return;
         }
@@ -248,13 +269,16 @@ export default function Play({
     };
     id = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(id);
-  }, [phase, clock, startIntro, pickNextGame]);
+  }, [phase, clock]);
+
+  // Everyone is ready: no need to wait for the end of the explanation time
+  useEffect(() => {
+    if (phase === 'intro' && ready.every(Boolean)) setPhase('play');
+  }, [phase, ready]);
 
   const chooseMode = (m: LayoutMode) => {
     setMode(m);
     setSettings((s) => ({ layoutModes: { ...s.layoutModes, [players]: m } }));
-    // Restart the countdown only on the layout choice screen (not from the pause menu)
-    if (phase === 'layout') phaseStart.current = clock.now();
   };
 
   /** Test mode: jump to another game of the list (wraps around). */
@@ -272,7 +296,10 @@ export default function Play({
     unlockAudio();
     if (pause) return;
     if (phase === 'intro') {
-      setPhase('play');
+      if (clock.now() - phaseStart.current < INTRO_GUARD_MS) return;
+      // Test mode is mostly used alone: one tap is enough
+      if (test) setPhase('play');
+      else setReady((r) => r.map((x, i) => x || i === player));
       return;
     }
     if (phase === 'play') runner.current?.tap(player);
@@ -282,9 +309,13 @@ export default function Play({
     if (!pc) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (e.code === 'Space') {
+      if (e.code === 'Space' || e.code === 'Escape') {
+        // A focused button in the menu is operated with the space key as usual
+        if (e.code === 'Space' && pause && e.target instanceof HTMLButtonElement && e.target.closest('.dialog')) return;
+        if (phase === 'end') return;
         e.preventDefault();
-        if (pause) doResume();
+        if (pause === 'rules') setPause('menu');
+        else if (pause === 'menu') doResume();
         else doPause();
         return;
       }
@@ -296,7 +327,7 @@ export default function Play({
       }
       let player = -1;
       if (e.code === 'ControlLeft') player = 0;
-      else if (e.code === 'NumpadEnter' || e.code === 'ControlRight') player = 1;
+      else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'ControlRight') player = 1;
       if (player >= 0) {
         e.preventDefault();
         tap(player);
@@ -304,7 +335,9 @@ export default function Play({
       }
       const k1 = P1_KEYS.indexOf(e.code);
       const k2 = P2_KEYS.indexOf(e.code);
-      if (phase === 'play' && (k1 >= 0 || k2 >= 0)) {
+      if (k1 < 0 && k2 < 0) return;
+      if (phase === 'intro') tap(k1 >= 0 ? 0 : 1);
+      else if (phase === 'play') {
         e.preventDefault();
         if (k1 >= 0) runner.current?.choose?.(0, k1);
         else runner.current?.choose?.(1, k2);
@@ -317,18 +350,26 @@ export default function Play({
   /* ---------- Face chrome ---------- */
 
   const now = performance.now();
-  const chrome = (player: number, content: ReactNode, extra?: { solution?: ReactNode; keyHint?: string }) => {
+  const chrome = (player: number, content: ReactNode, extra?: { solution?: ReactNode; keyHint?: string; headCenter?: boolean }) => {
     const f = flashes[player];
     const flash = f && f.until > now ? f : null;
     return (
       <div className="face-inner">
-        <div className="face-head">
+        <div className={`face-head ${extra?.headCenter ? 'face-head-center' : ''}`}>
           <span>Spieler {player + 1}</span>
-          <span className="face-score">{scores[player]}</span>
+          <span className="face-score">
+            {scores[player]}
+            {!test && <small> / {settings.target}</small>}
+          </span>
         </div>
         <div className="face-body">{content}</div>
         {extra?.solution}
         {testRun && <div className="testrun-badge">Testlauf</div>}
+        {pause === 'resuming' && (
+          <div className="resume-badge">
+            <span>Gleich geht’s weiter …</span>
+          </div>
+        )}
         {flash && <div className={`flash ${flash.delta > 0 ? 'flash-plus' : 'flash-minus'}`}>{flash.delta > 0 ? '+1' : '−1'}</div>}
         {extra?.keyHint && <span className="key-hint key-hint-corner">{extra.keyHint}</span>}
       </div>
@@ -342,38 +383,39 @@ export default function Play({
   );
 
   const game = gameId ? GAME_BY_ID[gameId] : null;
-  const keyHints = pc ? ['Strg links', 'Enter (Ziffernblock) / Strg rechts'] : undefined;
+  const keyHints = pc ? ['Strg links', 'Enter / Strg rechts'] : undefined;
 
   /* ---------- Phases ---------- */
 
   let content: ReactNode;
 
   if (phase === 'layout') {
-    const elapsed = clock.now() - phaseStart.current;
     content = (
       <Board
-        faces={faces}
+        faces={fullFaces(faces)}
         renderFace={(i) => (
           <div className="face-inner">
-            <div className="g-center">
-              <div className="g-big" style={{ fontSize: '14cqmin' }}>
-                Spieler {i + 1}
-              </div>
+            {/* At the player's own edge, so the dialog in the middle does not cover it */}
+            <div className="g-center seat-name">
+              <div className="g-big">Spieler {i + 1}</div>
             </div>
-            <TimeLine fraction={1 - elapsed / (LAYOUT_SECONDS * 1000)} />
           </div>
         )}
         center={
           <div className="layout-choice" onPointerDown={(e) => e.stopPropagation()}>
-            {(['A', 'B'] as const).map((m) => (
-              <button key={m} className={mode === m ? 'primary' : ''} onClick={() => chooseMode(m)}>
-                <LayoutIcon players={players} mode={m} />
-                {m}
-              </button>
-            ))}
-            <button className="small" onClick={onExit} aria-label="Zurück">
-              <Icon name="close" size={18} />
+            <strong>Wie sitzt ihr?</strong>
+            <div className="layout-options" role="group" aria-label="Aufteilung">
+              {(['A', 'B'] as const).map((m) => (
+                <button key={m} className={mode === m ? 'active' : ''} aria-pressed={mode === m} onClick={() => chooseMode(m)}>
+                  <LayoutIcon players={players} mode={m} />
+                  {m}
+                </button>
+              ))}
+            </div>
+            <button className="primary" onClick={() => startIntro(pickNextGame())}>
+              Los geht’s
             </button>
+            <button onClick={onExit}>Abbrechen</button>
           </div>
         }
       />
@@ -381,21 +423,27 @@ export default function Play({
   } else if (phase === 'intro' && game) {
     const elapsed = clock.now() - phaseStart.current;
     const hint = game.needs === 'sound' && !soundHintShown;
+    const optionCount = OPTION_COUNT[test ? testDifficulty : gameSetting(settings, game.id).difficulty];
+    const introKeys = game.kind === 'choice' && pc ? [P1_LABELS, P2_LABELS].map((l) => l.slice(0, optionCount).join(' ')) : keyHints;
     content = (
       <Board
-        faces={faces}
+        faces={introFaces}
         onTap={tap}
         center={pauseButton}
-        renderFace={(i) =>
+        renderFace={(i, size) =>
           chrome(
             i,
-            <div className="intro">
-              <h2>{game.name}</h2>
-              <p>{game.rules}</p>
-              {hint && <p className="intro-hint">Ton am Gerät einschalten!</p>}
-              <p className="intro-tap">Tippen zum Starten</p>
-              <TimeLine fraction={1 - elapsed / (getSettings().introSeconds * 1000)} />
-            </div>,
+            <Intro
+              game={game}
+              soundHint={hint}
+              ready={ready[i]}
+              waiting={ready.filter((x) => !x).length}
+              keys={introKeys?.[i]}
+              fraction={1 - elapsed / (getSettings().introSeconds * 1000)}
+              size={size}
+            />,
+            // Turned upright: the head's corners would lie under the pause button
+            { headCenter: introFaces[i].rot !== faces[i].rot },
           )
         }
       />
@@ -425,7 +473,7 @@ export default function Play({
       game.kind === 'stream' ? (
         <StreamRunner key={key} ref={runner} game={game} {...props} />
       ) : game.kind === 'choice' ? (
-        <ChoiceRunner key={key} ref={runner} game={game} optionCount={[0, 2, 4, 6][gs.difficulty]} {...props} />
+        <ChoiceRunner key={key} ref={runner} game={game} optionCount={OPTION_COUNT[gs.difficulty]} {...props} />
       ) : game.kind === 'timing' ? (
         <TimingRunner key={key} ref={runner} game={game} {...props} />
       ) : (
@@ -479,7 +527,7 @@ export default function Play({
       onContextMenu={(e) => e.preventDefault()}
     >
       {content}
-      {pause && game && (
+      {pause && pause !== 'resuming' && game && (
         <PauseMenu
           view={pause}
           game={game}
@@ -492,11 +540,11 @@ export default function Play({
                 setGameSeq((x) => x + 1);
               },
               onPrev: () => {
-                doResume();
+                resumeNow();
                 goTestGame(-1);
               },
               onNext: () => {
-                doResume();
+                resumeNow();
                 goTestGame(1);
               },
             }
@@ -521,17 +569,15 @@ export default function Play({
             switchState.current = NEW_SWITCH_STATE;
             if (phase === 'intro') setPhase('play');
             setGameSeq((x) => x + 1);
-            doResume();
+            resumeNow();
           }}
           onSkip={() => {
-            doResume();
+            resumeNow();
             setGameSeq((x) => x + 1);
             startIntro(pickNextGame());
           }}
-          onQuit={() => {
-            if (!test) clearSession();
-            onExit();
-          }}
+          // The game stays saved and can be continued from the home screen
+          onQuit={onExit}
         />
       )}
     </div>
@@ -568,11 +614,14 @@ function PauseMenu({
   onQuit: () => void;
 }) {
   return (
-    <div className="overlay" role="dialog" aria-modal="true">
-      <div className="dialog stack">
+    <Dialog
+      key={view}
+      title={view === 'rules' ? game.name : test ? 'Testmodus' : 'Pause'}
+      onClose={view === 'rules' ? () => onView('menu') : onResume}
+      keepOnBackdrop
+    >
         {view === 'menu' && test && (
           <>
-            <h2>Testmodus</h2>
             <p className="muted small">
               Spiel {test.position}: {game.name}
             </p>
@@ -600,7 +649,6 @@ function PauseMenu({
         )}
         {view === 'menu' && !test && (
           <>
-            <h2>Pause</h2>
             <button className="primary" onClick={onResume}>
               Weiter
             </button>
@@ -615,34 +663,21 @@ function PauseMenu({
               </div>
             )}
             <button onClick={() => onView('rules')}>Regel: {game.name}</button>
-            <button onClick={onTestRun}>Testlauf</button>
+            <button onClick={onTestRun}>Testlauf ohne Punkte</button>
             <button onClick={onSkip}>Spiel überspringen</button>
-            <button className="danger" onClick={() => onView('quit')}>
-              Spiel beenden
-            </button>
+            <button onClick={onQuit}>Zum Menü</button>
+            <p className="muted small">Der Spielstand bleibt gespeichert.</p>
           </>
         )}
         {view === 'rules' && (
           <>
-            <h2>{game.name}</h2>
             <p>{game.rules}</p>
             <button className="primary" onClick={() => onView('menu')}>
               Zurück
             </button>
           </>
         )}
-        {view === 'quit' && (
-          <>
-            <h2>Spiel wirklich beenden?</h2>
-            <p>Der Spielstand geht verloren.</p>
-            <button className="danger" onClick={onQuit}>
-              Beenden
-            </button>
-            <button onClick={() => onView('menu')}>Abbrechen</button>
-          </>
-        )}
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
