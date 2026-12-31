@@ -57,11 +57,12 @@ function useCleanupSounds() {
   );
 }
 
-function Solution({ text, kind }: { text?: string; kind: 'ok' | 'err' | 'miss' | 'info' }) {
+/** `by`: index of the player who caused the result, when shown to the others. */
+function Solution({ text, kind, by }: { text?: string; kind: 'ok' | 'err' | 'miss' | 'info'; by?: number }) {
   const title = kind === 'ok' ? 'Treffer!' : kind === 'err' ? 'Kein Treffer' : kind === 'miss' ? 'Verpasst!' : '';
   return (
-    <div className={`solution solution-${kind}`}>
-      {title && <strong>{title}</strong>}
+    <div className={`solution solution-${by === undefined ? kind : 'info'}`}>
+      {title && <strong>{by === undefined ? title : `Spieler ${by + 1}: ${kind === 'ok' ? 'richtig' : 'falsch'}`}</strong>}
       {text && <span>{text}</span>}
     </div>
   );
@@ -80,6 +81,8 @@ interface StreamState {
   frozenT: number;
   /** Time from which the verdict is shown */
   verdictAt: number;
+  /** Player who tapped, null if the hit was missed */
+  by: number | null;
   /** Point to award once the verdict is shown */
   pending: { player: number; delta: number } | null;
   stopped: boolean;
@@ -88,7 +91,7 @@ interface StreamState {
 
 export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGame }>(function StreamRunner(p, ref) {
   const inst = useRef(p.game.create(p.ctx));
-  const s = useRef<StreamState>({ item: null, start: 0, nonHits: 0, phase: 'show', solEnd: 0, solKind: 'ok', outcome: 'none', frozenT: 0, verdictAt: 0, pending: null, stopped: false });
+  const s = useRef<StreamState>({ item: null, start: 0, nonHits: 0, phase: 'show', solEnd: 0, solKind: 'ok', outcome: 'none', frozenT: 0, verdictAt: 0, by: null, pending: null, stopped: false });
   useCleanupSounds();
 
   const show = () => {
@@ -109,6 +112,7 @@ export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGa
     st.phase = 'solution';
     st.solKind = kind;
     st.outcome = outcome;
+    st.by = null;
     st.frozenT = t;
     st.verdictAt = p.clock.now() + delay;
     st.solEnd = st.verdictAt + p.solutionMs + (p.game.solutionExtraMs ?? 0);
@@ -163,6 +167,7 @@ export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGa
     const correct = isHitAt(st.item, t);
     st.nonHits = 0;
     solve(correct ? 'ok' : 'err', 'point', t);
+    st.by = player;
     const delta = correct ? 1 : -1;
     if (p.game.verdictDelayMs) st.pending = { player, delta };
     else p.award(player, delta);
@@ -189,7 +194,7 @@ export const StreamRunner = forwardRef<RunnerApi, RunnerProps & { game: StreamGa
             {showLine && <TimeLine fraction={1 - t / dur} />}
           </>,
           {
-            solution: st.phase === 'solution' && now >= st.verdictAt ? <Solution kind={st.solKind} text={st.item?.explain} /> : undefined,
+            solution: st.phase === 'solution' && now >= st.verdictAt ? <Solution kind={st.solKind} text={st.item?.explain} by={st.by === null || st.by === i ? undefined : st.by} /> : undefined,
             keyHint: p.keyHints?.[i],
           },
         )
@@ -298,7 +303,16 @@ export const ChoiceRunner = forwardRef<RunnerApi, RunnerProps & { game: ChoiceGa
               </div>
             </div>
           ),
-          { solution: st.phase === 'solution' && item?.explain ? <Solution kind="info" text={item.explain} /> : undefined },
+          {
+            solution:
+              st.phase === 'solution' && item ? (
+                st.picked ? (
+                  <Solution kind={st.picked.option === item.correct ? 'ok' : 'err'} text={item.explain} by={st.picked.player === i ? undefined : st.picked.player} />
+                ) : (
+                  <Solution kind="info" text={['Zeit abgelaufen', item.explain].filter(Boolean).join(' · ')} />
+                )
+              ) : undefined,
+          },
         );
       }}
     />

@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { APP_VERSION } from '../config';
 import { changesSince, type ChangelogEntry } from '../changelog';
 import { hasKey, readJson, writeJson } from '../lib/storage';
+import Dialog from './Dialog';
 
 const KEY = 'lastSeenVersion';
 
@@ -10,19 +11,8 @@ function formatDate(iso: string): string {
 }
 
 export function ChangelogDialog({ entries, title, onClose }: { entries: ChangelogEntry[]; title: string; onClose: () => void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => closeRef.current?.focus({ preventScroll: true }), []);
   return (
-    <div
-      className="overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="changelog-title"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="dialog stack changelog">
-        <h2 id="changelog-title">{title}</h2>
+    <Dialog title={title} className="changelog" onClose={onClose}>
         <div className="changelog-list">
         {entries.map((e) => (
           <section key={e.version}>
@@ -37,11 +27,10 @@ export function ChangelogDialog({ entries, title, onClose }: { entries: Changelo
           </section>
         ))}
         </div>
-        <button ref={closeRef} className="primary" onClick={onClose}>
+        <button className="primary" onClick={onClose}>
           Schließen
         </button>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 

@@ -156,3 +156,23 @@ export function boardCenter(W: number, H: number, players: PlayerCount, mode: La
   const c = portraitCenter(H, W, players, mode);
   return { x: c.y, y: H - c.x };
 }
+
+/** Every straight face uses its whole area instead of the common content size. */
+export function fullFaces(faces: FaceGeom[]): FaceGeom[] {
+  return faces.map((f) => (f.rot % 90 === 0 ? { ...f, ...contentSize(f.w, f.h, f.rot) } : f));
+}
+
+/** Diagonal content smaller than this (px) is too small for the explanation text. */
+const MIN_DIAGONAL_TEXT = 260;
+
+/**
+ * Faces for the explanation before a game. It is mostly text, so every player gets the largest box
+ * their own area allows, and small diagonal faces show it upright (top faces upside down) instead.
+ */
+export function introLayout(faces: FaceGeom[]): FaceGeom[] {
+  return fullFaces(faces).map((f) => {
+    if (f.rot % 90 === 0 || f.cw >= MIN_DIAGONAL_TEXT) return f;
+    // cos > 0: the player sits towards the bottom edge of the screen
+    return { ...f, rot: Math.cos((f.rot * Math.PI) / 180) > 0 ? 0 : 180, cw: f.w, ch: f.h };
+  });
+}

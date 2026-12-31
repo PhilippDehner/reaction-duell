@@ -9,7 +9,7 @@ import { lockPortrait } from './lib/device';
 import { unlockAudio } from './lib/audio';
 import { getSettings, type PlayerCount } from './lib/settings';
 import type { SavedSession } from './play/session';
-import { APP_BACK_EVENT, useBackNavigation } from './lib/backNav';
+import { APP_BACK_EVENT, closeTopDialog, useBackNavigation } from './lib/backNav';
 
 type Screen =
   | { name: 'home' }
@@ -32,9 +32,10 @@ export default function App() {
 
   const home = () => setScreen({ name: 'home' });
 
-  // System back button: one level up; in a game it is handled by the game (pause menu)
+  // System back button: closes an open dialog, otherwise one level up; in a game it is handled by the game (pause menu)
   const keepScreen = useBackNavigation(screen.name === 'home', () => {
-    if (screen.name === 'test') setScreen({ name: 'settings' });
+    if (closeTopDialog()) keepScreen();
+    else if (screen.name === 'test') setScreen({ name: 'settings' });
     else if (screen.name === 'play') {
       keepScreen();
       window.dispatchEvent(new Event(APP_BACK_EVENT));

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { APP_VERSION } from '../config';
 import { CHANGELOG } from '../changelog';
 import { ChangelogDialog } from '../components/Changelog';
+import Dialog from '../components/Dialog';
 import Icon from '../components/Icon';
 import { canVibrate } from '../lib/device';
 import { clearSeen } from '../lib/seen';
@@ -37,11 +38,11 @@ export default function SettingsScreen({ onBack, onTest }: { onBack: () => void;
         <div className="setting">
           <span>Siegpunkte</span>
           <div className="stepper">
-            <button aria-label="weniger" onClick={() => setSettings({ target: Math.max(1, s.target - 1) })}>
+            <button aria-label="Weniger Siegpunkte" disabled={s.target <= 1} onClick={() => setSettings({ target: Math.max(1, s.target - 1) })}>
               −
             </button>
             <strong>{s.target}</strong>
-            <button aria-label="mehr" onClick={() => setSettings({ target: Math.min(50, s.target + 1) })}>
+            <button aria-label="Mehr Siegpunkte" disabled={s.target >= 50} onClick={() => setSettings({ target: Math.min(50, s.target + 1) })}>
               +
             </button>
           </div>
@@ -61,9 +62,10 @@ export default function SettingsScreen({ onBack, onTest }: { onBack: () => void;
         </div>
         <p className="muted small">Zeit pro Kombination: langsam 4 s, normal 3 s, schnell 2 s (unabhängig von der Schwierigkeit).</p>
         <div className="setting">
-          <span>Spiel-Erklärung</span>
+          <span>Spiel-Erklärung (höchstens)</span>
           <Choice label="Dauer der Spiel-Erklärung" value={s.introSeconds} onChange={(introSeconds) => setSettings({ introSeconds })} options={[3, 5, 6, 8, 10, 15].map((n) => [n, `${n} s`])} />
         </div>
+        <p className="muted small">Sind alle Spieler bereit, geht es sofort los.</p>
         <div className="setting">
           <span>Lösungsanzeige</span>
           <Choice label="Dauer der Lösungsanzeige" value={s.solutionSeconds} onChange={(solutionSeconds) => setSettings({ solutionSeconds })} options={[1, 2, 3, 4].map((n) => [n, `${n} s`])} />
@@ -103,9 +105,7 @@ export default function SettingsScreen({ onBack, onTest }: { onBack: () => void;
 
       {dialog === 'notes' && <ChangelogDialog entries={CHANGELOG} title="Release Notes" onClose={() => setDialog(null)} />}
       {(dialog === 'reset' || dialog === 'seen') && (
-        <div className="overlay" role="dialog" aria-modal="true">
-          <div className="dialog stack">
-            <h2>{dialog === 'reset' ? 'Alles zurücksetzen?' : 'Gezeigte Inhalte vergessen?'}</h2>
+        <Dialog title={dialog === 'reset' ? 'Alles zurücksetzen?' : 'Gezeigte Inhalte vergessen?'} onClose={() => setDialog(null)}>
             <p>
               {dialog === 'reset'
                 ? 'Alle Einstellungen und die Spieleauswahl werden auf Standard gesetzt.'
@@ -122,8 +122,7 @@ export default function SettingsScreen({ onBack, onTest }: { onBack: () => void;
               {dialog === 'reset' ? 'Zurücksetzen' : 'Vergessen'}
             </button>
             <button onClick={() => setDialog(null)}>Abbrechen</button>
-          </div>
-        </div>
+        </Dialog>
       )}
     </main>
   );

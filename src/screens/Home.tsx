@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { APP_NAME } from '../config';
 import { isPC } from '../lib/device';
-import { setSettings, useSettings, type PlayerCount } from '../lib/settings';
-import { clearSession, loadSession, type SavedSession } from '../play/session';
+import { gameSetting, setSettings, useSettings, type PlayerCount } from '../lib/settings';
+import { availableGames } from '../play/Play';
+import { loadSession, type SavedSession } from '../play/session';
 import AppLogo from '../components/AppLogo';
 import AppActions from '../components/AppActions';
 
@@ -20,7 +21,11 @@ export default function Home({
   const settings = useSettings();
   const pc = isPC();
   const players: PlayerCount = pc ? 2 : settings.playerCount;
-  const [saved, setSaved] = useState(loadSession);
+  const [stored] = useState(loadSession);
+  // A PC has room for 2 players only
+  const saved = stored && (!pc || stored.players === 2) ? stored : null;
+  const available = availableGames(pc);
+  const active = available.filter((g) => gameSetting(settings, g.id).enabled).length || available.length;
 
   return (
     <main className="home">
@@ -47,38 +52,34 @@ export default function Home({
         {pc && <p className="muted small">Am PC wird mit der Tastatur gespielt – dafür ist Platz für genau 2 Spieler.</p>}
       </section>
 
-      <button className="start-button" onClick={() => onStart(players)}>
-        Start
-      </button>
+      <div className="stack">
+        {saved && (
+          <button className="resume-button" onClick={() => onResume(saved)}>
+            <strong>Spiel fortsetzen</strong>
+            <span className="small">
+              {saved.players} Spieler · Stand {saved.scores.join(' : ')}
+            </span>
+          </button>
+        )}
+        <button className="start-button" onClick={() => onStart(players)}>
+          {saved ? 'Neues Spiel' : 'Start'}
+        </button>
+      </div>
 
       <nav className="home-nav">
-        <button onClick={onGames}>Spiele</button>
-        <button onClick={onSettings}>Einstellungen</button>
+        <button onClick={onGames}>
+          Spiele
+          <span className="muted small">
+            {active} von {available.length} aktiv
+          </span>
+        </button>
+        <button onClick={onSettings}>
+          Einstellungen
+          <span className="muted small">bis {settings.target} {settings.target === 1 ? 'Punkt' : 'Punkte'}</span>
+        </button>
       </nav>
 
       <AppActions />
-
-      {saved && (
-        <div className="overlay" role="dialog" aria-modal="true">
-          <div className="dialog stack">
-            <h2>Spiel fortsetzen?</h2>
-            <p>
-              Ein Spiel mit {saved.players} Spielern wurde nicht beendet (Stand: {saved.scores.join(' : ')}).
-            </p>
-            <button className="primary" onClick={() => onResume(saved)}>
-              Fortsetzen
-            </button>
-            <button
-              onClick={() => {
-                clearSession();
-                setSaved(null);
-              }}
-            >
-              Neues Spiel
-            </button>
-          </div>
-        </div>
-      )}
     </main>
   );
 }
